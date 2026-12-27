@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: everyone-in
+    runtime: node
+    region: singapore   # closest to the Philippines
+    plan: free
+    buildCommand: npm ci
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: HOST_PIN
+        sync: false   # Render asks you to choose this when you set it up
+      - key: MAX_PLAYERS
+        value: "1000"

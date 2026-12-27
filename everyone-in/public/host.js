@@ -1,0 +1,141 @@
+const app = $('#app');
+let S = store.get('ei-host'), needPin = false, pub, x = {}, live = {}, roster = [], view = null, pad, locked = false, inRoom = false;
+const net = connect(() => net.send(S ? { t: 'resume', code: S.code, token: S.token } : { t: 'hello' }), m => {
+  if (m.t === 'noroom') { needPin = m.pin; const had = S; S = null; inRoom = false; store.del('ei-host'); setup(had && 'Your last room has closed. Open a new one.'); }
+  else if (m.t === 'created') { S = { code: m.code, token: m.token }; store.set('ei-host', S); }
+  else if (m.t === 'err') { const e = $('#err'); if (e) { e.textContent = m.text; e.hidden = false; } else toast(m.text); }
+  else if (m.t === 'hostx') { x = m.x; locked = m.locked; const b = $('#lock'); if (b) b.textContent = locked ? 'Unlock room' : 'Lock room'; }
+  else if (m.t === 's') { pub = m.pub; if (pub.type !== 'draw') pad = null; if (pub.type) view = null; shell(); main(); }
+  else if (m.t === 'live') { live = m; patch(); }
+  else if (m.t === 'roster') { roster = m.list; people(); }
+  else if (m.t === 'ink') { if (!pad) pad = new Pad(); m.all ? pad.all(m.all) : pad.add(m.add, m.new); }
+  else if (m.t === 'closed') { store.del('ei-host'); fill(app, h('div', { class: 'setup stack' }, h('h1', {}, 'Room closed'), h('button', { class: 'go', onclick: () => location.reload() }, 'Open a new room'))); }
+});
+const act = o => { if (!net.send(o)) toast('Still reconnecting. Try again in a moment.'); };
+
+function setup(note) {
+  const t = h('input', { id: 't', maxlength: 60, placeholder: 'Monday town hall' }), p = h('input', { id: 'p', type: 'password', autocomplete: 'off' });
+  fill(app, h('form', { class: 'setup stack', onsubmit: e => { e.preventDefault(); $('#err').hidden = true; act({ t: 'create', title: t.value, pin: p.value }); } },
+    h('h1', {}, 'Open a room'), note && h('p', {}, note), h('div', {}, h('label', { for: 't' }, 'Event name'), t), needPin && h('div', {}, h('label', { for: 'p' }, 'Host PIN'), p),
+    h('p', { class: 'err', id: 'err', hidden: true }), h('button', { class: 'go' }, 'Open room')));
+}
+
+const link = () => `${location.origin}/${S.code}`;
+async function copy(text, msg) { try { await navigator.clipboard.writeText(text); toast(msg); } catch { prompt('Copy this:', text); } }
+function csv() {
+  const q = s => { s = String(s); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
+  const rows = [['Name', 'Score'], ...roster.slice().sort((a, b) => b[2] - a[2]).map(r => [r[1], r[2]])];
+  const a = h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' })), download: `scores-${S.code}.csv` }); a.click();
+}
+function shell() {
+  if (inRoom) return; inRoom = true;
+  fill(app, h('div', { class: 'host' }, h('aside', { class: 'side' },
+    h('div', {}, h('p', { class: 'muted' }, pub.title), h('div', { class: 'code' }, S.code)),
+    h('div', { class: 'stack', style: 'gap:8px' },
+      h('button', { class: 'go', onclick: () => window.open('/screen/' + S.code, 'ei-screen', 'width=1280,height=720') }, 'Open screen to share'),
+      h('button', { onclick: () => copy(`We're playing a game! Join here: ${link()}`, 'Copied. Paste it in the Zoom chat.') }, 'Copy invite for chat')),
+    h('div', { class: 'row' }, h('b', { id: 'cnt', class: 'grow num' }), h('button', { id: 'lock', onclick: () => act({ a: 'lock', v: !locked }) }, locked ? 'Unlock room' : 'Lock room')),
+    h('ul', { class: 'roster', id: 'roster' }),
+    h('div', { class: 'row', style: 'gap:0' }, h('button', { class: 'quiet', onclick: csv }, 'Save scores'), h('button', { class: 'quiet', onclick: () => confirm('Set everyone’s score back to zero?') && act({ a: 'reset' }) }, 'Reset scores'), h('button', { class: 'quiet', onclick: () => confirm('Close the room for everyone? Scores will be gone unless you saved them.') && act({ a: 'close' }) }, 'Close room'))),
+  h('main', { class: 'main', id: 'main' })));
+  people();
+}
+function people() {
+  const u = $('#roster'); if (!u) return;
+  fill(u, roster.slice().sort((a, b) => b[2] - a[2]).map(([id, n, s, on]) => h('li', { class: on ? '' : 'off' }, h('span', { class: 'grow' }, n + (on ? '' : ' (away)')), h('span', { class: 'num' }, s || ''), h('button', { 'aria-label': `Remove ${n}`, onclick: () => confirm(`Remove ${n} from the room?`) && act({ a: 'kick', id }) }, 'Remove'))));
+}
+function patch() {
+  const c = $('#cnt'); if (c) c.textContent = plural(live.online || 0, 'person', 'people') + ' here';
+  const l = $('#l'); if (!l || !pub) return;
+  l.textContent = pub.phase === 'collect' ? `${live.subs || 0} of ${live.online} sent in` : `${live.answered || 0} of ${pub.type === 'iwas' ? live.alive : live.online} ${pub.type === 'draw' ? 'got it' : 'answered'}`;
+  const w = $('#wins'); if (w) fill(w, (live.winners || []).map((p, i) => h('div', { class: 'note' }, h('b', {}, `${i + 1}. ${p.name}`), p.line.map(([t, n]) => h('p', {}, `${t}: ${n}`)))));
+}
+
+const INFO = {
+  iwas: ['Iwas Host', 'Pick the same thing as the host and you’re out. Last one in wins.', 'One round per line, with a | between 2 to 4 choices. The order is shuffled.'],
+  quiz: ['Quiz', 'Timed questions. Faster right answers score more.', 'Leave a blank line between questions. Put a * in front of the right answer. Use 2 to 4 answers.'],
+  poll: ['This or that', 'Two choices, one tap, and the room splits.', 'One pair per line, with a | between the two choices.'],
+  bingo: ['People bingo', 'Find a real person who matches each square.', 'One square per line. Everyone gets a different mix.'],
+  truths: ['Two truths and a lie', 'People write their own, then the room guesses.', ''],
+  draw: ['Draw and guess', 'One person draws, everybody else races to guess.', 'One word or short phrase per line.'],
+  picker: ['Pick someone', 'Choose a random person to speak next.', ''],
+};
+const PARSE = {
+  iwas(t) { const items = [], bad = []; t.split('\n').forEach((l, i) => { if (!l.trim()) return; const p = l.split('|').map(s => s.trim()); p.length >= 2 && p.length <= 4 && p.every(Boolean) ? items.push(p) : bad.push(`Line ${i + 1} needs 2 to 4 choices with | between them.`); }); return { items, bad }; },
+  quiz(t) {
+    const items = [], bad = [];
+    t.split(/\n\s*\n/).map(b => b.split('\n').map(s => s.trim()).filter(Boolean)).filter(b => b.length).forEach((b, k) => {
+      const opts = b.slice(1), marks = opts.filter(o => o.startsWith('*')).length;
+      if (opts.length < 2 || opts.length > 4) bad.push(`Question ${k + 1} needs 2 to 4 answers.`); else if (marks !== 1) bad.push(`Question ${k + 1} needs one answer marked with *.`);
+      else items.push({ q: b[0], options: opts.map(o => o.replace(/^\*\s*/, '')), correct: opts.findIndex(o => o.startsWith('*')) });
+    }); return { items, bad };
+  },
+  poll(t) { const items = [], bad = []; t.split('\n').forEach((l, i) => { if (!l.trim()) return; const p = l.split('|').map(s => s.trim()); p.length === 2 && p[0] && p[1] ? items.push({ a: p[0], b: p[1] }) : bad.push(`Line ${i + 1} needs two choices with | between them.`); }); return { items, bad }; },
+  bingo: t => ({ items: t.split('\n').map(s => s.trim()).filter(Boolean), bad: [] }),
+};
+PARSE.draw = PARSE.bingo;
+const UNIT = { iwas: ['round'], quiz: ['question'], poll: ['pair'], bingo: ['square'], draw: ['word'] };
+
+function editor(type) {
+  const mine = store.get('ei-sets-' + type) || {}, [name, , help] = INFO[type];
+  const all = () => ({ ...PACKS[type], ...mine });
+  const sel = h('select', { id: 'set', onchange: () => { ta.value = all()[sel.value]; check(); } });
+  const group = (label, keys) => keys.length ? h('optgroup', { label }, keys.map(k => h('option', { value: k }, k))) : null;
+  const opts = v => {
+    const ph = Object.keys(PINOY[type]).filter(k => !mine[k]);
+    fill(sel, group('Pilipino', ph), group('General', Object.keys(PACKS[type]).filter(k => !mine[k] && !ph.includes(k))), group('Your sets', Object.keys(mine)));
+    if (v) sel.value = v;
+  };
+  const ta = h('textarea', { id: 'ta', spellcheck: 'true', oninput: () => check() }), note = h('p', { role: 'status' }), go = h('button', { class: 'go', onclick: start }, `Start ${name.toLowerCase()}`);
+  const num = (id, label, v, min, max) => h('div', {}, h('label', { for: id }, label), h('input', { id, type: 'number', value: v, min, max, style: 'width:130px' }));
+  let res;
+  function check() { res = PARSE[type](ta.value); const ok = !res.bad.length && res.items.length; go.disabled = !ok; note.className = res.bad.length ? 'err' : 'muted'; note.textContent = res.bad[0] || (res.items.length ? `${plural(res.items.length, UNIT[type][0])} ready` : 'Nothing here yet.'); }
+  function start() { const v = id => $('#' + id) && Number($('#' + id).value); act({ a: 'start', type, config: { items: res.items, secs: v('secs'), rounds: v('rounds'), mins: v('mins'), size: v('size') } }); }
+  opts(); ta.value = all()[sel.value]; check();
+  return [h('div', { class: 'row' }, h('button', { onclick: () => { view = null; main(); } }, 'Back'), h('h1', {}, name)),
+    h('div', { class: 'row', style: 'align-items:end' }, h('div', { class: 'grow' }, h('label', { for: 'set' }, 'Category'), sel),
+      h('button', { onclick: () => { const n = (prompt('Name this set:', PACKS[type][sel.value] ? '' : sel.value) || '').trim(); if (!n) return; mine[n] = ta.value; store.set('ei-sets-' + type, mine); opts(n); toast('Saved in this browser.'); } }, 'Save as'),
+      h('button', { onclick: () => { if (!mine[sel.value]) return toast('Starter sets can’t be deleted.'); if (confirm(`Delete “${sel.value}”?`)) { delete mine[sel.value]; store.set('ei-sets-' + type, mine); opts(); ta.value = all()[sel.value]; check(); } } }, 'Delete')),
+    h('div', {}, h('label', { for: 'ta' }, 'Content'), h('p', { class: 'muted', style: 'margin-bottom:8px' }, help), ta), note,
+    h('div', { class: 'row', style: 'align-items:end;gap:18px' },
+      type === 'iwas' && num('secs', 'Seconds each', 10, 5, 60), type === 'quiz' && num('secs', 'Seconds each', 20, 5, 120), type === 'draw' && [num('rounds', 'Drawings', 5, 1, 30), num('secs', 'Seconds each', 75, 20, 180)],
+      type === 'bingo' && [h('div', {}, h('label', { for: 'size' }, 'Card'), h('select', { id: 'size' }, h('option', { value: 4 }, '4 by 4'), h('option', { value: 3 }, '3 by 3 (quicker)'))), num('mins', 'Minutes', 8, 1, 60)], go)];
+}
+
+function nextLabel() {
+  const p = pub.phase, t = pub.type;
+  if (t === 'iwas') return p === 'choose' ? 'Reveal my pick' : p === 'won' ? 'Show the scores' : pub.alive > 1 ? 'Next round' : 'Show the winner';
+  if (t === 'podium') return 'Choose another game'; if (t === 'picker') return 'Pick again'; if (t === 'bingo') return 'Finish and show scores';
+  if (t === 'quiz') return p === 'question' ? 'Show the answer' : p === 'board' ? 'Next question' : x.last ? 'Show final scores' : 'Show the scores';
+  if (t === 'poll') return p === 'vote' ? 'Show the split' : x.last ? 'Finish' : 'Next pair';
+  if (t === 'truths') return p === 'collect' ? 'Start guessing' : p === 'ready' ? 'Show these to everyone' : p === 'guess' ? 'Reveal the lie' : x.left ? 'Next person' : 'Show final scores';
+  return p === 'draw' ? 'End this drawing' : x.last ? 'Show final scores' : 'Next drawing';
+}
+function main() {
+  const M = $('#main'); if (!M) return;
+  if (!pub.type) {
+    if (view) return fill(M, editor(view));
+    return fill(M, h('h1', {}, 'Choose a game'), h('div', { class: 'games' }, Object.entries(INFO).map(([k, [n, d]]) => h('button', { onclick: () => { if (k === 'truths' || k === 'picker') act({ a: 'start', type: k }); else { view = k; main(); } } }, h('b', {}, n), h('span', {}, d)))),
+      h('p', { class: 'muted' }, 'Scores carry on from game to game.'), h('div', {}, h('button', { onclick: () => act({ a: 'podium' }) }, 'Show overall scores')));
+  }
+  const seq = pub.seq, live1 = () => h('p', { id: 'l', class: 'num', style: 'font-weight:700' }), ans = (items, ok) => h('div', { class: 'answers' }, items.map((o, i) => h('div', { class: `c${i}${i !== ok ? ' dim' : ''}` }, o)));
+  const timer = pub.left ? timeBar(pub.left, pub.dur) : null, B = [];
+  if (pub.type === 'quiz') B.push(h('p', { class: 'muted num' }, `Question ${pub.i + 1} of ${pub.n}`), h('h2', {}, pub.q), ans(pub.options, x.correct), pub.phase === 'question' && [h('p', { class: 'muted' }, 'Only you can see the highlighted answer.'), live1()]);
+  if (pub.type === 'poll') B.push(h('p', { class: 'muted num' }, `Pair ${pub.i + 1} of ${pub.n}`), h('h2', {}, `${pub.a} or ${pub.b}?`), pub.phase === 'vote' ? live1() : h('p', { class: 'num' }, `${pub.counts[0]} to ${pub.counts[1]}`));
+  if (pub.type === 'bingo') B.push(h('h2', {}, 'Bingo is on'), h('p', {}, 'When someone wins, ask them to introduce a few people from their line.'), h('div', { class: 'stack', id: 'wins', style: 'gap:10px' }), h('p', { id: 'l', hidden: true }));
+  if (pub.type === 'truths') B.push(pub.phase === 'collect' ? [h('h2', {}, 'Everyone is writing'), live1()] : [h('h2', {}, `From ${x.cur.name}`), ans(x.cur.items, x.cur.lie), pub.phase === 'ready' ? h('p', { class: 'muted' }, 'Only you can see this. The highlighted one is the lie.') : pub.phase === 'guess' && live1()]);
+  if (pub.type === 'draw') { if (!pad) pad = new Pad(); pad.el.style.maxWidth = '460px'; B.push(h('p', { class: 'muted num' }, `Drawing ${pub.i + 1} of ${pub.n}`), h('h2', {}, `${pub.drawer} is drawing “${x.word}”`), pad.el, pub.phase === 'draw' && live1()); }
+  if (pub.type === 'iwas') {
+    if (pub.phase === 'choose') {
+      const btns = pub.options.map((o, i) => h('button', { class: `opt c${i}${x.pick === i ? ' sel' : ''}`, 'aria-pressed': String(x.pick === i), onclick: () => { act({ a: 'hostpick', v: i }); x.pick = i; btns.forEach((b, k) => { b.classList.toggle('sel', k === i); b.setAttribute('aria-pressed', String(k === i)); }); } }, o));
+      B.push(h('h2', {}, `Round ${pub.i + 1}: choose your secret pick`), h('p', { class: 'muted' }, 'Players can’t see this. If you don’t choose, one is picked at random.'), h('div', { class: 'stack', style: 'gap:10px;max-width:520px' }, btns), live1());
+    } else if (pub.phase === 'reveal') B.push(h('h2', {}, `You picked ${pub.options[pub.pick]}`), h('p', { class: 'num' }, `${pub.out} out, ${pub.alive} still in.`));
+    else B.push(h('h2', {}, plural(pub.total, 'winner')), h('p', {}, pub.names.join(', ')));
+  }
+  if (pub.type === 'picker') B.push(h('h1', {}, pub.name));
+  if (pub.type === 'podium') B.push(h('h1', {}, 'Scores are on the screen'), h('ol', {}, pub.top.map(p => h('li', { class: 'num' }, `${p.name}: ${p.score}`))));
+  const skip = (pub.type === 'iwas' && pub.phase === 'reveal') ? 'Bring everyone back' : (pub.type === 'truths' && pub.phase === 'ready') ? 'Skip this one' : (pub.type === 'draw' && pub.phase === 'draw') ? 'Pick another artist' : null;
+  fill(M, h('div', { class: 'row' }, h('b', { class: 'grow' }, (INFO[pub.type] || ['Scores'])[0]), pub.type !== 'podium' && h('button', { class: 'quiet', onclick: () => act({ a: 'end' }) }, 'Stop this game')), timer, B,
+    h('div', { class: 'row' }, h('button', { class: 'go', id: 'next', onclick: () => act({ a: 'next', seq }) }, nextLabel()), skip && h('button', { onclick: () => act({ a: 'skip' }) }, skip), pub.type === 'iwas' && pub.phase === 'reveal' && pub.alive > 1 && h('button', { onclick: () => act({ a: 'crown' }) }, 'End now, everyone left wins')));
+  patch();
+}
