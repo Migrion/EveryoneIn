@@ -24,7 +24,7 @@ const link = () => `${location.origin}/${S.code}`;
 async function copy(text, msg) { try { await navigator.clipboard.writeText(text); toast(msg); } catch { prompt('Copy this:', text); } }
 function csv() {
   const q = s => { s = String(s); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
-  const rows = [['Name', 'Score'], ...roster.slice().sort((a, b) => b[2] - a[2]).map(r => [r[1], r[2]])];
+  const list = roster.slice().sort((a, b) => b[2] - a[2]), rows = [['Rank', 'Name', 'Score'], ...list.map(r => [list.findIndex(q => q[2] === r[2]) + 1, r[1], r[2]])];
   const a = h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' })), download: `scores-${S.code}.csv` }); a.click();
 }
 function shell() {
@@ -102,9 +102,10 @@ function editor(type) {
       type === 'bingo' && [h('div', {}, h('label', { for: 'size' }, 'Card'), h('select', { id: 'size' }, h('option', { value: 4 }, '4 by 4'), h('option', { value: 3 }, '3 by 3 (quicker)'))), num('mins', 'Minutes', 8, 1, 60)], go)];
 }
 
+const topList = () => [h('h1', {}, 'Top 5'), pub.top.length ? h('div', { class: 'stack', style: 'gap:8px;max-width:520px' }, pub.top.map(p => h('div', { class: 'note row num', style: 'padding:12px 16px' }, h('b', {}, p.rank), h('b', { class: 'grow' }, p.name), h('span', {}, p.score)))) : h('p', {}, 'No scores yet.')];
 function nextLabel() {
   const p = pub.phase, t = pub.type;
-  if (t === 'iwas') return p === 'choose' ? 'Reveal my pick' : p === 'won' ? 'Show the scores' : pub.alive > 1 ? 'Next round' : 'Show the winner';
+  if (t === 'iwas') return p === 'choose' ? 'Reveal my pick' : p === 'won' ? 'Show overall top 5' : pub.alive > 1 ? 'Next round' : 'Show the top 5';
   if (t === 'podium') return 'Choose another game'; if (t === 'picker') return 'Pick again'; if (t === 'bingo') return 'Finish and show scores';
   if (t === 'quiz') return p === 'question' ? 'Show the answer' : p === 'board' ? 'Next question' : x.last ? 'Show final scores' : 'Show the scores';
   if (t === 'poll') return p === 'vote' ? 'Show the split' : x.last ? 'Finish' : 'Next pair';
@@ -130,12 +131,12 @@ function main() {
       const btns = pub.options.map((o, i) => h('button', { class: `opt c${i}${x.pick === i ? ' sel' : ''}`, 'aria-pressed': String(x.pick === i), onclick: () => { act({ a: 'hostpick', v: i }); x.pick = i; btns.forEach((b, k) => { b.classList.toggle('sel', k === i); b.setAttribute('aria-pressed', String(k === i)); }); } }, o));
       B.push(h('h2', {}, `Round ${pub.i + 1}: choose your secret pick`), h('p', { class: 'muted' }, 'Players can’t see this. If you don’t choose, one is picked at random.'), h('div', { class: 'stack', style: 'gap:10px;max-width:520px' }, btns), live1());
     } else if (pub.phase === 'reveal') B.push(h('h2', {}, `You picked ${pub.options[pub.pick]}`), h('p', { class: 'num' }, `${pub.out} out, ${pub.alive} still in.`));
-    else B.push(h('h2', {}, plural(pub.total, 'winner')), h('p', {}, pub.names.join(', ')));
+    else B.push(topList());
   }
   if (pub.type === 'picker') B.push(h('h1', {}, pub.name));
-  if (pub.type === 'podium') B.push(h('h1', {}, 'Scores are on the screen'), h('ol', {}, pub.top.map(p => h('li', { class: 'num' }, `${p.name}: ${p.score}`))));
+  if (pub.type === 'podium') B.push(topList(), pub.tied > 0 && h('p', { class: 'err' }, `${plural(pub.tied, 'more person has', 'more people have')} the same score as number 5. Play a tie-breaker before you give out that prize.`));
   const skip = (pub.type === 'iwas' && pub.phase === 'reveal') ? 'Bring everyone back' : (pub.type === 'truths' && pub.phase === 'ready') ? 'Skip this one' : (pub.type === 'draw' && pub.phase === 'draw') ? 'Pick another artist' : null;
   fill(M, h('div', { class: 'row' }, h('b', { class: 'grow' }, (INFO[pub.type] || ['Scores'])[0]), pub.type !== 'podium' && h('button', { class: 'quiet', onclick: () => act({ a: 'end' }) }, 'Stop this game')), timer, B,
-    h('div', { class: 'row' }, h('button', { class: 'go', id: 'next', onclick: () => act({ a: 'next', seq }) }, nextLabel()), skip && h('button', { onclick: () => act({ a: 'skip' }) }, skip), pub.type === 'iwas' && pub.phase === 'reveal' && pub.alive > 1 && h('button', { onclick: () => act({ a: 'crown' }) }, 'End now, everyone left wins')));
+    h('div', { class: 'row' }, h('button', { class: 'go', id: 'next', onclick: () => act({ a: 'next', seq }) }, nextLabel()), skip && h('button', { onclick: () => act({ a: 'skip' }) }, skip), pub.type === 'iwas' && pub.phase === 'reveal' && pub.alive > 1 && h('button', { onclick: () => act({ a: 'crown' }) }, 'End now, show the top 5')));
   patch();
 }

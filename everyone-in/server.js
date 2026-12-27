@@ -160,11 +160,11 @@ const GAMES = {
       g.items = shuffle((Array.isArray(c.items) ? c.items : []).slice(0, 200).map(x => (Array.isArray(x) ? x : []).slice(0, 4).map(o => clean(o, 50))).filter(x => x.length >= 2 && x.every(Boolean)));
       if (!g.items.length) return 'Add at least one round first.';
       if (!r.players.size) return 'Nobody has joined yet.';
-      g.secs = clamp(c.secs, 5, 60, 10); g.i = -1; g.alive = new Set(r.players.keys()); GAMES.iwas.ask(r, g);
+      g.secs = clamp(c.secs, 5, 60, 10); g.i = -1; g.alive = new Set(r.players.keys()); g.gone = []; GAMES.iwas.ask(r, g);
     },
     ask(r, g) {
       g.i++; if (g.i && g.i % g.items.length === 0) g.items = shuffle(g.items);
-      g.options = g.items[g.i % g.items.length]; g.pick = null; g.picks = new Map(); g.phase = 'choose';
+      g.options = g.items[g.i % g.items.length]; g.pick = null; g.picks = new Map(); g.at = new Map(); g.phase = 'choose';
       r.setTimer(g.secs * 1000, () => GAMES.iwas.reveal(r, g)); r.sync();
     },
     isIn: (g, p) => g.alive.has(p.id) || (g.i === 0 && g.phase === 'choose'), // people may still join in round 1
@@ -178,7 +178,7 @@ const GAMES = {
       for (const [id, v] of g.picks) if (g.alive.has(id)) g.counts[v]++;
       const safe = [...g.alive].filter(id => g.picks.has(id) && g.picks.get(id) !== g.pick);
       g.before = g.alive.size; g.saved = !safe.length; // nobody survived, so nobody is out
-      if (safe.length) { g.alive = new Set(safe); for (const id of safe) r.players.get(id).score += 100; }
+      if (safe.length) { for (const id of g.alive) if (!safe.includes(id)) g.gone.push({ id, i: g.i, at: g.at.get(id) || Infinity }); g.alive = new Set(safe); for (const id of safe) r.players.get(id).score += 100; }
       g.phase = 'reveal'; r.rosterDirty = true; r.sync();
     },
     next(r, g) {
@@ -186,29 +186,37 @@ const GAMES = {
       if (g.phase === 'reveal') return g.alive.size > 1 ? GAMES.iwas.ask(r, g) : GAMES.iwas.crown(r, g);
       r.finish();
     },
-    skip(r, g) { if (g.phase === 'reveal') { g.alive = new Set(r.players.keys()); GAMES.iwas.ask(r, g); r.toast('Everyone is back in!'); } },
+    skip(r, g) { if (g.phase === 'reveal') { g.alive = new Set(r.players.keys()); g.gone = []; GAMES.iwas.ask(r, g); r.toast('Everyone is back in!'); } },
     crown(r, g) {
       if (g.phase !== 'reveal') return;
-      g.phase = 'won'; g.names = [];
-      for (const id of g.alive) { const p = r.players.get(id); if (p) { p.score += 1000; g.names.push(p.name); } }
+      // Places: whoever lasted longest, and the faster final pick wins a tie. Nobody shares a place.
+      const by = (a, b) => b.i - a.i || (a.at === b.at ? 0 : a.at - b.at);
+      const list = [...[...g.alive].map(id => ({ id, i: Infinity, at: g.at.get(id) || Infinity })).sort((a, b) => a.at === b.at ? 0 : a.at - b.at), ...g.gone.sort(by)].filter(x => r.players.has(x.id));
+      g.phase = 'won'; g.place = new Map(list.map((x, k) => [x.id, k + 1]));
+      list.slice(0, 5).forEach((x, k) => { r.players.get(x.id).score += 1000 - 200 * k; });
+      g.top = list.slice(0, 5).map((x, k) => ({ rank: k + 1, name: r.players.get(x.id).name, score: r.players.get(x.id).score }));
       r.rosterDirty = true; r.sync();
     },
     pub(r, g) {
       const o = { phase: g.phase, i: g.i, options: g.options, alive: g.alive.size };
       if (g.phase === 'reveal') Object.assign(o, { pick: g.pick, counts: g.counts, out: g.before - g.alive.size, saved: g.saved });
-      if (g.phase === 'won') Object.assign(o, { names: g.names.slice(0, 24), total: g.names.length });
+      if (g.phase === 'won') o.top = g.top;
       return o;
     },
-    me: (r, g, p) => ({ in: GAMES.iwas.isIn(g, p), mine: g.picks.has(p.id) ? g.picks.get(p.id) : null }),
+    me: (r, g, p) => ({ in: GAMES.iwas.isIn(g, p), mine: g.picks.has(p.id) ? g.picks.get(p.id) : null, place: g.phase === 'won' ? g.place.get(p.id) : undefined }),
     host: (r, g) => ({ pick: g.pick }),
     live: (r, g) => ({ answered: g.picks.size, alive: g.i === 0 && g.phase === 'choose' ? r.players.size : g.alive.size }),
     msg(r, g, p, m) {
       if (m.a !== 'pick' || g.phase !== 'choose' || !GAMES.iwas.isIn(g, p) || !Number.isInteger(m.v) || m.v < 0 || m.v >= g.options.length) return;
-      g.picks.set(p.id, m.v); r.syncOne(p); r.live();
+      if (g.picks.get(p.id) !== m.v) { g.picks.set(p.id, m.v); g.at.set(p.id, Date.now()); } r.syncOne(p); r.live();
     },
   },
 
-  podium: { pub: r => ({ phase: 'podium', top: r.top(10) }), next: r => { r.game = null; r.sync(); } },
+  podium: { pub(r) {
+    const top = r.top(5), last = top[4];
+    // people beyond the list who have the same score as 5th place, so a prize isn't handed out unfairly
+    return { phase: 'podium', top, tied: last ? r.sorted.slice(5).filter(p => p.score === last.score).length : 0 };
+  }, next: r => { r.game = null; r.sync(); } },
 
   picker: {
     init: (r, g) => { g.used = new Set(); return GAMES.picker.next(r, g); },

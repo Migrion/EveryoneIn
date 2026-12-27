@@ -11,6 +11,14 @@ const net = connect(() => net.send({ t: 'screen', code }), m => {
 function head() { if (pub) $('#title').textContent = pub.title; $('#count').textContent = pub && pub.type ? `${plural(live.online || 0, 'player')}. Join with code ${code}` : plural(live.online || 0, 'person', 'people') + ' here'; }
 const bar = () => pub.left ? timeBar(pub.left, pub.dur) : null;
 const board = t => h('ol', { class: 'lb' }, t.map(p => h('li', {}, h('span', { class: 'num' }, p.rank), h('span', {}, p.name), h('span', { class: 'num' }, p.score))));
+const TH = ['1st', '2nd', '3rd', '4th', '5th'];
+function final() {
+  const t = pub.top; if (!t.length) return h('h1', {}, 'Good game, everyone');
+  const firsts = t.filter(p => p.rank === 1).length;
+  return [h('h1', {}, firsts > 1 ? 'It’s a tie at the top!' : `${t[0].name} wins!`),
+    h('ol', { class: 'top5' }, t.map(p => h('li', { class: 'p' + p.rank }, h('b', {}, TH[p.rank - 1]), h('span', {}, p.name), h('span', { class: 'num' }, p.score)))),
+    pub.tied > 0 && h('p', { class: 'muted', style: 'font-size:3vh;font-weight:700' }, `${plural(pub.tied, 'more person', 'more people')} tied with ${TH[t[4].rank - 1]} place`)];
+}
 const L = () => h('p', { id: 'l', class: 'muted num', style: 'font-size:3.2vh;font-weight:700' });
 function patch() {
   const l = $('#l'); if (!l) return; const a = live.answered || 0;
@@ -35,14 +43,14 @@ function draw() {
 const V = {
   iwas() {
     const p = pub.phase;
-    if (p === 'won') return [h('h1', {}, pub.total === 1 ? `${pub.names[0]} outlasted everyone!` : `${pub.total} people outlasted the host!`), pub.total > 1 && h('p', { style: 'font-size:4vh;font-weight:700' }, pub.names.join(', ') + (pub.total > pub.names.length ? ` and ${pub.total - pub.names.length} more` : ''))];
+    if (p === 'won') return final();
     const rev = p === 'reveal';
     return [h('h1', {}, !rev ? 'Don’t pick what the host picks' : pub.saved ? 'Nobody got away, so everyone stays!' : pub.out ? `${plural(pub.out, 'person is', 'people are')} out!` : 'Everyone is safe!'), bar(),
       h('div', { class: 'picks' }, pub.options.map((o, i) => h('div', { class: `c${i}${rev && i !== pub.pick ? ' safe' : ''}` }, h('span', {}, o), rev && h('em', {}, pub.counts[i]), rev && h('small', {}, i === pub.pick ? 'Host’s pick' : 'Safe')))),
       rev ? h('p', { class: 'num', style: 'font-size:3.6vh;font-weight:800' }, `${pub.alive} still in`) : L()];
   },
   lobby: () => h('div', { class: 'lobby' }, h('div', { class: 'left' }, h('h1', {}, 'Come on in'), h('img', { src: `/qr/${code}.svg`, alt: 'QR code to join' }), h('div', { class: 'url' }, 'Tap the link in the chat, or go to ', location.host), h('div', { class: 'cc' }, code)), h('div', { class: 'tiles', id: 'tiles' })),
-  podium: () => [h('h1', {}, pub.top.length ? `${pub.top[0].name} wins!` : 'Good game, everyone'), board(pub.top)],
+  podium: () => final(),
   picker() {
     const el = h('div', { class: 'pick' }, pub.name);
     if (!matchMedia('(prefers-reduced-motion:reduce)').matches && pub.reel.length > 1) { let i = 0; el.textContent = pub.reel[0]; el.style.color = '#CFBDEB'; reel = setInterval(() => { if (++i >= 18) { clearInterval(reel); el.textContent = pub.name; el.style.color = ''; } else el.textContent = pub.reel[i % pub.reel.length]; }, 90); }

@@ -4,7 +4,7 @@ services:
     runtime: node
     region: singapore   # closest to the Philippines
     plan: free
-    buildCommand: npm ci
+    buildCommand: npm install
     startCommand: node server.js
     healthCheckPath: /healthz
     envVars:
