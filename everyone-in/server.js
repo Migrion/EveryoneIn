@@ -193,8 +193,8 @@ const GAMES = {
       const by = (a, b) => b.i - a.i || (a.at === b.at ? 0 : a.at - b.at);
       const list = [...[...g.alive].map(id => ({ id, i: Infinity, at: g.at.get(id) || Infinity })).sort((a, b) => a.at === b.at ? 0 : a.at - b.at), ...g.gone.sort(by)].filter(x => r.players.has(x.id));
       g.phase = 'won'; g.place = new Map(list.map((x, k) => [x.id, k + 1]));
-      list.slice(0, 5).forEach((x, k) => { r.players.get(x.id).score += 1000 - 200 * k; });
-      g.top = list.slice(0, 5).map((x, k) => ({ rank: k + 1, name: r.players.get(x.id).name, score: r.players.get(x.id).score }));
+      list.slice(0, 3).forEach((x, k) => { r.players.get(x.id).score += 1000 - 200 * k; });
+      g.top = list.slice(0, 3).map((x, k) => ({ rank: k + 1, name: r.players.get(x.id).name, score: r.players.get(x.id).score }));
       r.rosterDirty = true; r.sync();
     },
     pub(r, g) {
@@ -213,9 +213,9 @@ const GAMES = {
   },
 
   podium: { pub(r) {
-    const top = r.top(5), last = top[4];
+    const top = r.top(3), last = top[2];
     // people beyond the list who have the same score as 5th place, so a prize isn't handed out unfairly
-    return { phase: 'podium', top, tied: last ? r.sorted.slice(5).filter(p => p.score === last.score).length : 0 };
+    return { phase: 'podium', top, tied: last ? r.sorted.slice(3).filter(p => p.score === last.score).length : 0 };
   }, next: r => { r.game = null; r.sync(); } },
 
   picker: {
