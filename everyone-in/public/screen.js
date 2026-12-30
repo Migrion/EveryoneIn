@@ -17,7 +17,7 @@ function final() {
   const firsts = t.filter(p => p.rank === 1).length;
   return [h('h1', {}, firsts > 1 ? 'It’s a tie at the top!' : `${t[0].name} wins!`),
     h('ol', { class: 'top5' }, t.map(p => h('li', { class: 'p' + p.rank }, h('b', {}, TH[p.rank - 1]), h('span', {}, p.name), h('span', { class: 'num' }, p.score)))),
-    pub.tied > 0 && h('p', { class: 'muted', style: 'font-size:3vh;font-weight:700' }, `${plural(pub.tied, 'more person', 'more people')} tied with ${TH[t[4].rank - 1]} place`)];
+    pub.tied > 0 && h('p', { class: 'muted', style: 'font-size:3vh;font-weight:700' }, `${plural(pub.tied, 'more person', 'more people')} tied with ${TH[t[2].rank - 1]} place`)];
 }
 const L = () => h('p', { id: 'l', class: 'muted num', style: 'font-size:3.2vh;font-weight:700' });
 function patch() {
