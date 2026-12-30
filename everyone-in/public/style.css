@@ -192,3 +192,9 @@ textarea{min-height:300px;resize:vertical}
   .knockouts{animation:arrive .32s ease-out both}
 }
 @keyframes outName{from{opacity:0;transform:translateY(1.8vh) scale(.88)}65%{background:#ff7a8755}to{opacity:1;transform:none}}
+
+.scr header .audioSwitch,.bar .audioSwitch{position:static;opacity:1;flex:none;min-height:32px;padding:5px 10px;font-size:14px;border-radius:20px}
+.scr header .audioSwitch{background:var(--ube2);color:white;border:1px solid #ffffff55}
+.scr header #count{margin-left:auto}
+.bar:has(.audioSwitch){align-items:center;gap:8px}
+.bar .num{white-space:nowrap}

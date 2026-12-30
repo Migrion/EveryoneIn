@@ -11,7 +11,7 @@ const net = connect(() => {
   if (m.t === 'room') { roomTitle = m.title; code = m.code; if (!pub) joinView(); }
   else if (m.t === 'nojoin') { if (m.why === 'code') { store.del(key()); codeView(m.text); } else if (m.why === 'ban') endView(m.text); else joinView(m.text); }
   else if (m.t === 'joined') { store.set(key(), m.token); history.replaceState(null, '', '/' + m.code); }
-  else if (m.t === 's') { pub = m.pub; me = m.me; draw(); }
+  else if (m.t === 's') { pub = m.pub; me = m.me; gameAudio.update(pub,me); draw(); }
   else if (m.t === 'ink') { if (!pad) pad = new Pad(); m.all ? pad.all(m.all) : pad.add(m.add, m.new); }
   else if (m.t === 'toast') toast(m.text);
   else if (m.t === 'miss') toast(m.close ? 'So close! One letter off.' : 'Not that one. Guess again.', 1500);
@@ -34,7 +34,7 @@ function joinView(err) {
       h('div', {}, h('label', { for: 'n' }, 'Your name'), i), err && h('p', { class: 'err' }, err), h('button', { class: 'go' }, 'Join')));
   i.focus();
 }
-function endView(text) { over = true; dlg.close(); fill(app, h('div', { class: 'hero' }, h('h1', {}, 'That’s it'), h('p', {}, text)), h('button', { onclick: () => location.reload() }, 'Join again')); }
+function endView(text) { gameAudio.stop(); over = true; dlg.close(); fill(app, h('div', { class: 'hero' }, h('h1', {}, 'That’s it'), h('p', {}, text)), h('button', { onclick: () => location.reload() }, 'Join again')); }
 
 const act = o => { if (!net.send(o)) toast('Still reconnecting. Try again in a moment.'); };
 const scoreNote = () => h('p', { class: 'muted num' }, `Your score is ${me.score}. You are number ${me.rank} of ${me.of}.`);
@@ -47,6 +47,7 @@ function draw() {
   if (pub.type !== 'draw') pad = null;
   if (pub.type !== 'truths') draft = { items: ['', '', ''], lie: null };
   const bar = h('div', { class: 'bar' }, h('span', {}, me.name), h('span', { class: 'num' }, plural(pub.cup ? me.cupScore : me.score, 'point')));
+  if (pub.cup) bar.append(gameAudio.button);
   fill(app, bar, (VIEW[pub.type] || VIEW.lobby)());
 }
 const timer = () => pub.left ? timeBar(pub.left, pub.dur) : null;
@@ -67,7 +68,7 @@ const VIEW = {
       return [banner, hearts, timer(), h('h2',{},me.in?'Avoid the host’s pick':status),
         !me.in && wait(back), h('div',{class:'stack'},pub.options.map((o,i)=>h('button',{
           disabled:!me.in, class:'opt c'+i+(me.mine===i?' sel':''), 'aria-pressed':String(me.mine===i),
-          onclick:()=>act({a:'pick',v:i}) },o))),
+          onclick:()=>{ gameAudio.pop(); act({a:'pick',v:i}); } },o))),
         wait(!me.in?'Watch for the host’s pick.':me.mine==null?'Miss a pick or match the host and lose one life.':'Pick saved. You can change it until the reveal.')];
     }
     if (p === 'won') return h('div', { class: 'hero' }, h('h1', {}, me.place === 1 ? 'You won!' : me.place <= 5 ? `Top 3! You’re number ${me.place}` : `${pub.top[0].name} wins`), h('p', {}, me.place <= 3 ? `+${1200 - 200 * me.place} points. Unmute and take a bow.` : me.place ? `You finished number ${me.place}. Good game!` : 'Good game!'));

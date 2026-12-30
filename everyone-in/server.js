@@ -19,7 +19,7 @@ const IDLE_MS = 6 * 60 * 60 * 1000;
 const PUB = path.join(__dirname, 'public');
 
 /* ---------- web pages ---------- */
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
+const TYPES = { '.wav': 'audio/wav', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 const files = new Map();
 (function load(dir, base) {
   for (const f of fs.readdirSync(dir, { withFileTypes: true })) {

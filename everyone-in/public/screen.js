@@ -2,11 +2,11 @@ const code = location.pathname.split('/')[2].toUpperCase(), stage = $('#stage'),
 let pub, live = {}, names = [], pad, reel;
 $('#full').onclick = () => document.documentElement.requestFullscreen?.();
 const net = connect(() => net.send({ t: 'screen', code }), m => {
-  if (m.t === 's') { const was = pub; pub = m.pub; if (!was || was.seq !== pub.seq) { if (pub.type !== 'draw') pad = null; draw(); } }
+  if (m.t === 's') { const was = pub; pub = m.pub; gameAudio.update(pub); if (!was || was.seq !== pub.seq) { if (pub.type !== 'draw') pad = null; draw(); } }
   else if (m.t === 'live') { live = m; head(); patch(); }
   else if (m.t === 'names') { names = m.list; if (pub && !pub.type) tiles(); }
   else if (m.t === 'ink') { if (!pad) pad = new Pad(); m.all ? pad.all(m.all) : pad.add(m.add, m.new); }
-  else if (m.t === 'closed') fill(stage, h('h1', {}, m.text));
+  else if (m.t === 'closed') { gameAudio.stop(); fill(stage, h('h1', {}, m.text)); }
 });
 function head() { if (pub) $('#title').textContent = pub.title; $('#count').textContent = pub && pub.type ? `${plural(live.online || 0, 'player')}. Join with code ${code}` : plural(live.online || 0, 'person', 'people') + ' here'; }
 const bar = () => pub.left ? timeBar(pub.left, pub.dur) : null;
