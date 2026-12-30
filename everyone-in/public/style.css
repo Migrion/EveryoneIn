@@ -169,3 +169,26 @@ textarea{min-height:300px;resize:vertical}
 @keyframes arrive{from{transform:translateY(18px) scale(.96);opacity:0}}
 @keyframes pulse{to{transform:scale(1.06)}}
 @media(prefers-reduced-motion:reduce){.bounce,.cupPlace,.cupClock.urgent,.cupPicks .caught{animation:none}}
+
+/* Tournament broadcast */
+.cupStage{height:100%;min-height:0;display:flex;flex-direction:column;gap:2.1vh;justify-content:center}
+.survival{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1vw}
+.lifeCell{display:flex;align-items:center;gap:.7vw;padding:1vh 1.1vw;border-radius:1.8vh;background:#391e68;border:1px solid #ffffff26;font-size:min(2.6vh,1.65vw)}
+.lifeCell span,.lifeCell strong{color:var(--accent)}
+.lifeCell span{font-size:1.2em;letter-spacing:.06em}
+.lifeCell strong{font:750 min(4.6vh,3vw)/1.25 Unbounded;margin-left:auto}
+.life3{--accent:var(--pandan)}.life2{--accent:var(--ice)}.life1{--accent:var(--mango)}.life0{--accent:var(--guava)}
+.scr .cupStage .cupPicks{height:34vh;min-height:0}
+.scr .cupStage .cupPicks em{font-size:min(8vh,5vw)}
+.cupStage .cupTitle{font-size:min(4.6vh,3.2vw)}
+.survivalFooter,.knockouts{display:flex;align-items:center;gap:1vw;font-size:min(3vh,2vw);font-weight:700}
+.survivalFooter{justify-content:space-between;color:#d8c9f5}
+.survivalFooter b{color:white}
+.knockouts{border-radius:1.8vh;background:#55204e;padding:1vh 1vw;border:1px solid #ff7a8777}
+.knockouts b{color:#ffacb5;white-space:nowrap;padding:0 .5vw}
+.knockouts span{flex:1;min-width:0;text-align:center;border-radius:1vh;padding:.65vh .5vw;background:#ffffff17;overflow-wrap:anywhere;line-height:1.12;font-size:min(3vh,1.8vw);font-weight:800}
+@media(prefers-reduced-motion:no-preference){
+  .knockouts span{animation:outName .55s cubic-bezier(.18,.78,.28,1.2) both}
+  .knockouts{animation:arrive .32s ease-out both}
+}
+@keyframes outName{from{opacity:0;transform:translateY(1.8vh) scale(.88)}65%{background:#ff7a8755}to{opacity:1;transform:none}}

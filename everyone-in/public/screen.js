@@ -20,7 +20,40 @@ function final() {
     pub.tied > 0 && h('p', { class: 'muted', style: 'font-size:3vh;font-weight:700' }, `${plural(pub.tied, 'more person', 'more people')} tied with ${TH[t[2].rank - 1]} place`)];
 }
 const L = () => h('p', { id: 'l', class: 'muted num', style: 'font-size:3.2vh;font-weight:700' });
+function survivalBoard() {
+  return h('div',{class:'survival'}, ['3 lives','2 lives','Last life','Eliminated'].map((label,i) =>
+    h('div',{class:'lifeCell life'+(3-i)},h('span',{'aria-hidden':'true'},i===3?'✕':'♥'.repeat(3-i)),
+      h('b',{},label), h('strong',{id:'life'+(3-i),class:'num'},'–'))));
+}
+let pageTimer;
+function patchSurvival() {
+  if (!pub?.cup || live.seq !== pub.seq || !live.lives || !$('#life0')) return;
+  live.lives.forEach((n,i)=>{ $('#life'+i).textContent=n; });
+  const footer = $('#survivalStatus');
+  footer.textContent = pub.phase==='choose' ? live.answered+' of '+live.alive+' have picked' : live.alive+' still in';
+  const box = $('#knockouts');
+  if (!box) return;
+  const out = live.eliminated;
+  const key = JSON.stringify(out);
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  clearInterval(pageTimer);
+  box.hidden = !out.length;
+  if (!out.length) return;
+  let page = 0;
+  const size = out.some(n=>n.length>14) ? 2 : 4;
+  const pages = Math.ceil(out.length/size);
+  function announce() {
+    const label = pages>1 ? ' · '+(page+1)+'/'+pages : '';
+    fill(box,h('b',{},out.length+' out this round'+label),
+      out.slice(page*size,(page+1)*size).map((name,i)=>h('span',{style:'animation-delay:'+i*90+'ms'},name)));
+    page=(page+1)%pages;
+  }
+  announce();
+  if (pages>1) pageTimer=setInterval(announce,3200);
+}
 function patch() {
+  patchSurvival();
   const l = $('#l'); if (!l) return; const a = live.answered || 0;
   l.textContent = pub.type === 'iwas' ? `${a} of ${live.alive} have picked` : pub.phase === 'collect' ? `${live.subs || 0} of ${live.online} sent in` : pub.type === 'draw' ? plural(a, 'person', 'people') + ' got it' : `${a} of ${live.online} answered`;
   const w = $('#latest'); if (w) fill(w, (live.latest || []).map(n => h('p', {}, n)));
@@ -38,7 +71,7 @@ function tiles() {
 addEventListener('resize', () => pub && !pub.type && tiles());
 
 function draw() {
-  clearInterval(reel); head(); fill(stage, (V[pub.type] || V.lobby)()); patch(); if (!pub.type) tiles(); if (V.after) { V.after(); V.after = null; }
+  clearInterval(pageTimer); clearInterval(reel); head(); fill(stage, (V[pub.type] || V.lobby)()); patch(); if (!pub.type) tiles(); if (V.after) { V.after(); V.after = null; }
 }
 const V = {
   iwas() {
@@ -46,10 +79,12 @@ const V = {
     if (pub.cup && p === 'won') return cupWinners(pub);
     if (p === 'won') return final();
     const rev = p === 'reveal';
-    if (pub.cup) return [cupBanner(pub), h('h1',{class:'cupTitle'},rev ? 'Host’s pick · '+pub.options[pub.pick] : 'Avoid the host’s pick'),bar(),
+    if (pub.cup) return h('div',{class:'cupStage'},cupBanner(pub),survivalBoard(), h('h1',{class:'cupTitle'},rev ? 'Host’s pick · '+pub.options[pub.pick] : 'Avoid the host’s pick'),bar(),
       h('div',{class:'picks cupPicks'},pub.options.map((o,i)=>h('div',{class:'c'+i+(rev?(i===pub.pick?' caught':' safe'):' bounce')},
         h('span',{},o),rev && h('em',{},pub.counts[i]),rev && h('small',{},i===pub.pick?'−1 ♥':'+'+pub.points)))),
-      rev ? h('p',{class:'cupFoot'},pub.alive+' still in · '+cupNext(pub)) : L()];
+      rev && h('div',{id:'knockouts',class:'knockouts','aria-live':'polite',hidden:true}),
+      h('div',{class:'survivalFooter'}, h('b',{id:'survivalStatus',class:'num'}),
+        h('span',{},rev ? cupNext(pub) : 'Match the host or miss a pick · −1 ♥')));
     return [h('h1', {}, !rev ? 'Don’t pick what the host picks' : pub.keep ? 'Host picked ' + pub.options[pub.pick] : pub.saved ? 'Nobody got away, so everyone stays!' : pub.out ? `${plural(pub.out, 'person is', 'people are')} out!` : 'Everyone is safe!'), bar(),
       h('div', { class: 'picks' }, pub.options.map((o, i) => h('div', { class: `c${i}${rev && i !== pub.pick ? ' safe' : ''}` }, h('span', {}, o), rev && h('em', {}, pub.counts[i]), rev && h('small', {}, i === pub.pick ? 'Host’s pick' : 'Safe')))),
       pub.keep ? h('p', { class: 'num' }, 'Round ' + (pub.i + 1) + ' of 3 · Avoid the host for 100 points · Everyone stays') :

@@ -89,8 +89,8 @@ function cupBanner(g) {
     h('span',{},'Round '+(g.i+1)+'/3'), h('strong',{},(g.double?'2× FINAL · ':'')+'+'+g.points),g.left>0 && clock);
 }
 function cupNext(g) {
-  if (g.done) return g.double ? 'Next up · Top 3' : 'New category next · Everyone gets two lives!';
-  return 'Next round · '+(g.options.length-1)+' choices';
+  if (g.done) return g.double || g.exhausted ? 'Next up · Top 3' : 'Next category · Lives carry over';
+  return 'Next round · '+g.nextCount+' choices';
 }
 function cupWinners(g) {
   if (!g.top.length) return h('h1',{},'Game over · No points this time');

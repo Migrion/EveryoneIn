@@ -52,7 +52,7 @@ function patch() {
 }
 
 const INFO = {
-  iwas: ['Iwas Host', 'Two lives per category. Dodge the host and chase the top three!', 'One round per line, with a | between 2 to 4 choices. The order is shuffled.'],
+  iwas: ['Iwas Host', 'Three lives for the whole tournament. Dodge the host and chase the top three!', 'One round per line, with a | between 2 to 4 choices. The order is shuffled.'],
   quiz: ['Quiz', 'Timed questions. Faster right answers score more.', 'Leave a blank line between questions. Put a * in front of the right answer. Use 2 to 4 answers.'],
   poll: ['This or that', 'Two choices, one tap, and the room splits.', 'One pair per line, with a | between the two choices.'],
   bingo: ['People bingo', 'Find a real person who matches each square.', 'One square per line. Everyone gets a different mix.'],
@@ -82,18 +82,24 @@ function editor(type) {
 }
 
 function iwasSetup() {
-  const presets = [
-    'Filipino dishes | Adobo | Sinigang | Kare-kare | Tinola',
-    'Merienda | Turon | Taho | Banana cue | Puto',
-    'Destinations | Baguio | Boracay | Palawan | Cebu',
-    'Colors | Red | Blue | Green | Yellow',
-    'Animals | Cat | Dog | Bird | Rabbit',
-    'Drinks | Water | Tea | Coffee | Juice',
-    'Weekend | Movies | Hiking | Gaming | Karaoke',
-    'Fruit | Mango | Banana | Apple | Orange',
-    'Transport | Jeepney | Bus | Taxi | Train',
-    'Desserts | Halo-halo | Leche flan | Ice cream | Cake'
-  ];
+  const menu = (id, options) => h('select', {id, style:'width:auto'}, options.map(([value,label]) => h('option',{value},label)));
+  const theme = menu('theme', ['Mixed','Filipino','General'].map(t=>[t,t]));
+  const count = menu('categoryCount', [5,10,15,20].map(n=>[n,n+' categories']));
+  const order = menu('order', [['random','Shuffle on'],['fixed','Shuffle off']]);
+  const sizing = menu('sizing', [['auto','By players left'],['fixed','Fixed · 4 → 3 → 2']]);
+  const filters = [theme,count,order];
+  let dirty = false, previous = [];
+  filters.forEach(control => control.onchange = generate);
+  function generate() {
+    if (dirty && !confirm('Replace your edited categories with a new set?')) {
+      filters.forEach((control,i) => control.value = previous[i]);
+      return;
+    }
+    previous = filters.map(control => control.value);
+    list.replaceChildren();
+    cupDeck(theme.value,order.value==='random').slice(0,Number(count.value)).forEach(append);
+    dirty = false;
+  }
   const list = h('div', { class: 'stack' });
   const seconds = h('input', { type: 'number', min: 5, max: 60, value: 10, id: 'cupSecs', style:'width:90px' });
   const note = h('p', { role:'status', class:'muted' });
@@ -101,28 +107,34 @@ function iwasSetup() {
     const [name,...choices] = Array.from(row.querySelectorAll('input'), el => el.value.trim());
     return {name, choices};
   });
-  const start = h('button', { class:'go', onclick: () => act({ a:'start', type:'iwas', config:{categories:rows(), secs:Number(seconds.value)} }) }, 'Start tournament');
-  const add = h('button', { onclick: () => append(presets.find(v => !rows().some(r => v.startsWith(r.name + ' |'))) || ' |  |  |  | ') }, '+ Category');
+  const start = h('button', { class:'go', onclick: () => act({ a:'start', type:'iwas', config:{categories:rows(), adaptive:sizing.value === "auto", secs:Number(seconds.value)} }) }, 'Start tournament');
+  const add = h('button', { onclick: () => {
+    const [line] = cupDeck(theme.value,order.value==='random',rows().map(r=>r.name));
+    if (line) { append(line); dirty=true; }
+  } }, '+ Category');
   function check() {
     const items = rows();
     const bad = items.findIndex(r => !r.name || !r.choices.every(Boolean) || new Set(r.choices.map(x=>x.toLowerCase())).size !== 4);
     start.disabled = bad >= 0 || !items.length || !seconds.value || !seconds.validity.valid;
-    add.disabled = items.length >= 10;
-    note.textContent = bad >= 0 ? 'Check category ' + (bad+1) + ' for blanks or repeated choices.' : !items.length ? 'Add a category.' : 'Up to ' + items.length*3 + ' rounds · Last category scores double';
+    add.disabled = items.length >= 20;
+    note.textContent = bad >= 0 ? 'Check category ' + (bad+1) + ' for blanks or repeated choices.' : !items.length ? 'Add a category.' : items.length + ' categories · Up to ' + items.length*3 + ' rounds · Last category scores double';
     Array.from(list.children).forEach((row,i) => row.querySelector('b').textContent = (i+1) + (i===items.length-1 ? ' · 2×' : ''));
   }
   function append(line) {
-    const fields = line.split('|').map((v,i)=>h('input', { value:v.trim(), maxlength:i?50:32, 'aria-label': i?'Choice '+i:'Category name', oninput:check }));
-    const row = h('div', {class:'cupRow'}, h('b'), fields[0], h('button',{onclick:()=>{ row.remove(); check(); }}, 'Remove'), h('div',{class:'cupFields'},fields.slice(1)));
+    const fields = line.split('|').map((v,i)=>h('input', { value:v.trim(), maxlength:i?50:32, 'aria-label': i?'Choice '+i:'Category name', oninput:()=>{dirty=true;check();} }));
+    const row = h('div', {class:'cupRow'}, h('b'), fields[0], h('button',{onclick:()=>{ row.remove(); dirty=true; check(); }}, 'Remove'), h('div',{class:'cupFields'},fields.slice(1)));
     list.append(row); check();
   }
   seconds.oninput = check;
-  presets.slice(0,5).forEach(append);
+  generate();
   return [h('div',{class:'row'}, h('button',{onclick:()=>{view=null;main();}},'Back'), h('h1',{},'Iwas Host')),
-    h('div',{class:'cupIntro'},h('h2',{},'♥ ♥  Two lives per category'),h('p',{},'Match the host or miss a pick and lose a life. Everyone returns next category.'),
-    h('p',{},'4 → 3 → 2 choices · 100 / 200 / 300 points. Fastest safe pick breaks a tie.')),
-    h('p',{},'Edit each category and its four choices. Play in the order shown.'),
-    list, h('div',{class:'row'},add,h('label',{for:'cupSecs'},'Seconds per round'),seconds),note,start,
+    h('div',{class:'cupIntro'},h('h2',{},'♥ ♥ ♥  Three lives for the whole game'),h('p',{},'Match the host or miss a pick and lose a life. At zero lives you spectate until the final scores. Late arrivals watch until the next game.'),
+    h('p',{},'100 / 200 / 300 points. Fastest safe pick breaks a tie.')),
+    h('div',{class:'row'},theme,count,order,h('button',{onclick:generate},'Generate new set')),
+    h('div',{class:'row'},h('label',{for:'sizing'},'Choices'),sizing,h('label',{for:'cupSecs'},'Seconds per round'),seconds),
+    h('p',{class:'muted'},'Automatic mode counts active players before each round. 10+ get four choices, 5–9 get three, and 1–4 get two.'),
+    note,start,
+    h('details',{},h('summary',{style:'cursor:pointer;font-weight:800'},'Preview or edit categories'),h('div',{class:'stack'},list,add)),
     h('button',{class:'quiet',onclick:()=>fill($('#main'),singleSetup())},'Other modes · Everyone stays or classic elimination')];
 }
 
@@ -186,7 +198,7 @@ function setEditor(type) {
 const topList = () => [h('h1', {}, 'Top 3'), pub.top.length ? h('div', { class: 'stack', style: 'gap:8px;max-width:520px' }, pub.top.map(p => h('div', { class: 'note row num', style: 'padding:12px 16px' }, h('b', {}, p.rank), h('b', { class: 'grow' }, p.name), h('span', {}, p.score)))) : h('p', {}, 'No scores yet.')];
 function nextLabel() {
   const p = pub.phase, t = pub.type;
-  if (pub.cup) return p === 'won' ? 'Choose another game' : p === 'choose' ? 'Reveal my pick' : pub.done ? (pub.double ? 'Reveal top 3' : 'Next category · Restore lives') : 'Next round · ' + (pub.options.length-1) + ' choices';
+  if (pub.cup) return p === 'won' ? 'Choose another game' : p === 'choose' ? 'Reveal my pick' : pub.done ? (pub.double || pub.exhausted ? 'Reveal top 3' : 'Next category') : 'Next round · ' + pub.nextCount + ' choices';
   if (t === 'iwas' && pub.keep) return p === 'choose' ? 'Reveal my pick' : pub.options.length === 2 ? 'Show overall top 3' : 'Next round · ' + (pub.options.length - 1) + ' choices';
   if (t === 'iwas') return p === 'choose' ? 'Reveal my pick' : p === 'won' ? 'Show overall top 3' : pub.alive > 1 ? 'Next round' : 'Show the top 3';
   if (t === 'podium') return 'Choose another game'; if (t === 'picker') return 'Pick again'; if (t === 'bingo') return 'Finish and show scores';

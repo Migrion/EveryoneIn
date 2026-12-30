@@ -57,14 +57,15 @@ const VIEW = {
     if (pub.cup) {
       if (p === 'won') return [h('h2', {}, me.cupScore && me.place <= 3 ? 'You finished #' + me.place + '!' : 'Your total · ' + me.cupScore + ' points'), cupWinners(pub)];
       const banner = cupBanner(pub);
-      const hearts = h('div', {class:'hearts', 'aria-label':me.lives+' lives'}, '♥'.repeat(me.lives)+'♡'.repeat(2-me.lives), h('small',{},me.lives===1?' Last life!':' '+me.lives+' lives'));
-      const back = pub.double ? 'Your score is locked in for the podium.' : 'You’ll return with two lives in category ' + (pub.number+1) + '.';
+      const hearts = h('div', {class:'hearts', 'aria-label':me.lives+' lives'}, '♥'.repeat(me.lives)+'♡'.repeat(3-me.lives), h('small',{},me.lives===1?' Last life!':' '+me.lives+' lives'));
+      const status = me.late ? 'Spectating' : 'Out for this game';
+      const back = me.late ? 'Join the next game to play.' : 'Your score is locked in. Watch through the final results!';
       if (p === 'reveal') return [banner, hearts, h('div',{class:'hero bounce'},
         h('h1',{},me.result==='safe' ? '+'+pub.points+' points!' : me.result==='match' ? 'Matched the host! −1 ♥' : me.result==='miss' ? 'Time’s up! −1 ♥' : 'Watching this round'),
         h('p',{},'Host’s pick · '+pub.options[pub.pick]),
-        h('p',{},me.in ? cupNext(pub) : 'Out for this category. '+back))];
-      return [banner, hearts, timer(), h('h2',{},me.in?'Avoid the host’s pick':'Out for this category'),
-        (!me.in ? wait(back) : pub.number > 1 && pub.i === 0 && me.mine == null && h('b',{class:'bounce'},'Everyone’s back! Two fresh lives.')), h('div',{class:'stack'},pub.options.map((o,i)=>h('button',{
+        h('p',{},me.in ? cupNext(pub) : status+'. '+back))];
+      return [banner, hearts, timer(), h('h2',{},me.in?'Avoid the host’s pick':status),
+        !me.in && wait(back), h('div',{class:'stack'},pub.options.map((o,i)=>h('button',{
           disabled:!me.in, class:'opt c'+i+(me.mine===i?' sel':''), 'aria-pressed':String(me.mine===i),
           onclick:()=>act({a:'pick',v:i}) },o))),
         wait(!me.in?'Watch for the host’s pick.':me.mine==null?'Miss a pick or match the host and lose one life.':'Pick saved. You can change it until the reveal.')];

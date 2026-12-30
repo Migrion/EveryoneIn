@@ -508,3 +508,124 @@ barong`,
 };
 delete PACKS.quiz['Philippines'];
 for (const t in PINOY) PACKS[t] = { ...PINOY[t], ...PACKS[t] };
+
+// Each tournament row is a title followed by four possible choices.
+const CUP_BANK = {
+  Filipino: `Filipino dishes|Adobo|Sinigang|Kare-kare|Tinola
+Merienda|Turon|Taho|Banana cue|Puto
+Beach trips|Boracay|Panglao|Siargao|El Nido
+Pinoy breakfast|Tapsilog|Tocilog|Bangsilog|Longsilog
+Street food|Isaw|Kwek-kwek|Fishball|Kikiam
+Pinoy desserts|Leche flan|Halo-halo|Buko pandan|Maja blanca
+Pancit|Canton|Bihon|Palabok|Malabon
+Sawsawan|Toyo|Suka|Patis|Bagoong
+Jeepney phrases|Para po|Bayad po|Makikisuyo|Sa tabi lang
+Filipino games|Patintero|Tumbang preso|Sungka|Piko
+Fiesta favorites|Lechon|Lumpia|Menudo|Caldereta
+Bakery picks|Pandesal|Ensaymada|Spanish bread|Monay
+Pinoy soup|Bulalo|Batchoy|Mami|Sopas
+Kakanin|Suman|Biko|Kutsinta|Sapin-sapin
+Filipino drinks|Sago’t gulaman|Calamansi juice|Buko juice|Salabat
+Lutong gulay|Pinakbet|Laing|Gising-gising|Chopsuey
+Pinoy fruits|Lanzones|Santol|Rambutan|Duhat
+Sari-sari store|Chichirya|Soft drinks|Candy|Ice candy
+OPM bands|Eraserheads|Rivermaya|Parokya ni Edgar|Ben&Ben
+OPM singers|Regine Velasquez|Sarah Geronimo|KZ Tandingan|Gary Valenciano
+Metro Manila cities|Makati|Pasig|Manila|Quezon City
+Visayas trips|Cebu|Bohol|Siquijor|Guimaras
+Mindanao trips|Davao|Camiguin|Bukidnon|Cagayan de Oro
+Luzon trips|Baguio|Vigan|Tagaytay|Baler
+Pinoy transport|Jeepney|Tricycle|Pedicab|UV Express
+Filipino expressions|Naku|Grabe|Ayos|Hala
+Pasalubong|Polvoron|Pastillas|Dried mangoes|Piaya
+Christmas treats|Bibingka|Puto bumbong|Hamon|Queso de bola
+Fiesta games|Pabitin|Palayok|Sack race|Agawang buko
+Philippine festivals|Sinulog|Ati-Atihan|Panagbenga|Kadayawan
+Traditional clothing|Barong|Terno|Baro’t saya|Malong
+Pinoy superheroes|Darna|Lastikman|Captain Barbell|Panday
+Philippine volcanoes|Mayon|Taal|Pinatubo|Kanlaon
+Filipino values|Bayanihan|Malasakit|Sipag|Tiyaga
+Pinoy party activities|Videoke|Parlor games|Kainan|Sayawan
+Taho toppings|Arnibal|Sago|Strawberry syrup|Ube syrup
+Halo-halo ingredients|Kaong|Nata de coco|Langka|Macapuno
+Silog extras|Atsara|Kamatis|Itlog na maalat|Pipino
+Pinoy seafood|Inihaw na pusit|Daing na bangus|Paksiw na isda|Kinilaw
+Filipino snacks|Chicharon|Cornick|Boy Bawang|Ding Dong
+Local fast food|Jollibee|Mang Inasal|Chowking|Greenwich
+Filipino dances|Tinikling|Cariñosa|Singkil|Pandanggo sa Ilaw
+Pinoy guilty pleasures|Extra rice|Unli gravy|Balat ng lechon|Tutong
+Rainy day food|Champorado|Lugaw|Arroz caldo|Goto
+Filipino nicknames|Bong|Nene|Jun|Bebang
+Pinoy family|Kuya|Ate|Bunso|Pinsan
+Filipino colors|Pula|Asul|Dilaw|Berde
+Filipino animals|Kalabaw|Tarsier|Tamaraw|Agila
+Filipino legends|Maria Makiling|Bernardo Carpio|Mariang Sinukuan|Juan Tamad
+Pinoy school supplies|Pad paper|Mongol pencil|Crayons|Plastic envelope
+Pinoy TV game shows|Game KNB?|Pinoy Henyo|Family Feud|Pera o Bayong
+Pinoy chores|Magwalis|Maghugas|Maglaba|Magsaing`.split('\n'),
+  General: `Colors|Red|Blue|Green|Yellow
+Pets|Cat|Dog|Rabbit|Hamster
+Drinks|Water|Tea|Coffee|Juice
+Weekend plans|Movies|Hiking|Gaming|Karaoke
+Fresh fruit|Mango|Banana|Apple|Orange
+Pizza toppings|Pepperoni|Mushroom|Pineapple|Olives
+Ice cream|Vanilla|Chocolate|Strawberry|Pistachio
+Sports|Basketball|Tennis|Soccer|Volleyball
+Superpowers|Flight|Invisibility|Teleportation|Super speed
+Planets|Mercury|Venus|Mars|Saturn
+Weather|Sunny|Cloudy|Rainy|Snowy
+Seasons|Spring|Summer|Autumn|Winter
+Social apps|Instagram|TikTok|Facebook|YouTube
+Video call mishaps|On mute|Frozen screen|Echo|Wrong camera
+Coffee orders|Latte|Espresso|Cappuccino|Mocha
+Vacation spots|Beach|Mountains|City|Countryside
+Ocean animals|Dolphin|Whale|Octopus|Shark
+Safari animals|Lion|Elephant|Zebra|Giraffe
+Musical instruments|Piano|Drums|Guitar|Violin
+Music styles|Pop|Rock|Jazz|Hip-hop
+Movie genres|Comedy|Action|Horror|Romance
+Breakfast|Pancakes|Waffles|Toast|Cereal
+Transport|Car|Train|Plane|Boat
+Sweet treats|Brownie|Cookie|Cupcake|Donut
+Pasta shapes|Penne|Fusilli|Spaghetti|Rigatoni
+Time of day|Morning|Noon|Evening|Midnight
+Shoes|Sneakers|Boots|Sandals|Slippers
+Flowers|Rose|Tulip|Sunflower|Orchid
+Shapes|Circle|Square|Triangle|Star
+Board games|Chess|Checkers|Scrabble|Monopoly
+School subjects|Math|Science|History|Art
+Hobbies|Reading|Drawing|Gardening|Cooking
+Dream jobs|Pilot|Chef|Astronaut|Actor
+Theme park|Ferris wheel|Roller coaster|Carousel|Bumper cars
+Camping gear|Tent|Flashlight|Compass|Sleeping bag
+Kitchen tools|Whisk|Spatula|Tongs|Ladle
+Sandwich fillings|Egg|Tuna|Cheese|Chicken
+Tea flavors|Jasmine|Mint|Lemon|Peach
+Berries|Blueberry|Raspberry|Blackberry|Cranberry
+Sushi picks|Salmon|Tuna|Shrimp|Eel
+Workout|Running|Cycling|Yoga|Swimming
+Languages|French|Spanish|Japanese|Italian
+European cities|Paris|Rome|Madrid|London
+Asian cities|Tokyo|Seoul|Bangkok|Singapore
+Accessories|Watch|Hat|Scarf|Sunglasses
+Photography|Selfie|Landscape|Portrait|Food photo
+Magic items|Wand|Flying carpet|Crystal ball|Magic mirror
+Dinosaur picks|T. rex|Stegosaurus|Triceratops|Velociraptor
+Birds|Owl|Eagle|Parrot|Penguin
+Game night|Trivia|Charades|Bingo|Pictionary
+Office essentials|Laptop|Notebook|Headphones|Coffee mug
+Party snacks|Popcorn|Pretzels|Nachos|Chips`.split('\n')
+};
+
+function cupDeck(theme, randomize, used = []) {
+  const names = new Set(used.map(s => s.trim().toLowerCase()));
+  const pool = (CUP_BANK[theme] || CUP_BANK.Filipino.flatMap((row,i) => [row,CUP_BANK.General[i]]))
+    .filter(line => !names.has(line.split('|')[0].toLowerCase()));
+  if (randomize) {
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+  }
+  return pool;
+}

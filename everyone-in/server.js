@@ -122,7 +122,18 @@ class Room {
     if (g && GAMES[g.type].live) Object.assign(o, GAMES[g.type].live(this, g));
     const s = JSON.stringify(o);
     for (const w of this.hosts) send(w, s);
-    for (const w of this.screens) send(w, s);
+    let screen = s;
+    if (this.screens.size && g?.cup && g.phase !== 'won') {
+      const lives = [0,0,0,0], eliminated = [];
+      for (const p of this.players.values()) {
+        const n = g.lives.get(p.id);
+        if (n == null) continue; // spectators who joined after the start
+        if (p.ws || n === 0) lives[n]++;
+        if (g.phase === 'reveal' && n === 0 && g.result.has(p.id)) eliminated.push(p.name);
+      }
+      screen = JSON.stringify({ ...o, seq:this.seq, lives, eliminated });
+    }
+    for (const w of this.screens) send(w, screen);
     if (this.rosterDirty) { this.rosterDirty = false; this.sendRoster(); }
   }
   sendRoster(only) {
@@ -160,7 +171,8 @@ const GAMES = {
       g.cup = Array.isArray(c.categories);
       g.keep = g.cup || c.keep === true;
       if (g.cup) {
-        if (!c.categories.length || c.categories.length > 10) return 'Choose 1 to 10 categories.';
+        if (!c.categories.length || c.categories.length > 20) return 'Choose 1 to 20 categories.';
+        g.adaptive = c.adaptive === true;
         g.categories = c.categories.map(row => ({
           name: clean(row?.name, 32),
           choices: Array.isArray(row?.choices) ? row.choices.map(v => clean(v, 50)) : []
@@ -169,6 +181,9 @@ const GAMES = {
           if (!name || choices.length !== 4 || !choices.every(Boolean) || new Set(choices.map(v => v.toLowerCase())).size !== 4)
             return 'Each category needs a name and four different choices.';
         }
+        // Only the starting roster competes. Reconnecting players keep their ID and lives.
+        g.lives = new Map([...r.players.values()].filter(p => p.ws).map(p => [p.id, 3]));
+        if (!g.lives.size) return 'Wait for a player to connect first.';
         g.scores = new Map(); g.best = new Map(); g.category = 0;
       } else if (g.keep) {
         const choices = Array.isArray(c.choices) ? c.choices.map(x => clean(x, 50)) : [];
@@ -185,10 +200,15 @@ const GAMES = {
     ask(r, g) {
       g.i++;
       if (g.cup) {
-        if (!g.i) {
-          g.lives = new Map();
-          g.options = g.categories[g.category].choices;
-        } else g.options = g.options.filter((_, i) => i !== g.pick);
+        const pool = g.categories[g.category].choices;
+        if (g.adaptive) {
+          const n = GAMES.iwas.choiceCount(r,g);
+          // Prefer the safe choices, then rotate in unused ones if space remains.
+          const safe = g.i ? g.options.filter((_, i) => i !== g.pick) : [];
+          const reserve = shuffle(pool.filter(v => !safe.includes(v) && (!g.i || v !== g.options[g.pick])));
+          g.options = [...safe,...reserve].slice(0,n);
+          if (g.options.length < n) g.options = shuffle(pool);
+        } else g.options = g.i ? g.options.filter((_, i) => i !== g.pick) : pool;
         g.double = g.category === g.categories.length - 1;
         g.points = (g.i + 1) * (g.double ? 200 : 100);
         g.started = Date.now();
@@ -202,8 +222,12 @@ const GAMES = {
       g.pick = null; g.picks = new Map(); g.at = new Map(); g.phase = 'choose';
       r.setTimer(g.secs * 1000, () => GAMES.iwas.reveal(r, g)); r.sync();
     },
-    remaining: (r, g) => [...r.players.keys()].filter(id => g.lives.get(id) !== 0).length,
-    isIn: (g, p) => g.cup ? g.lives.get(p.id) !== 0 : g.keep || g.alive.has(p.id) || (g.i === 0 && g.phase === 'choose'), // people may still join in round 1
+    choiceCount(r,g) {
+      const n = GAMES.iwas.remaining(r,g);
+      return n >= 10 ? 4 : n >= 5 ? 3 : 2;
+    },
+    remaining: (r, g) => [...r.players.values()].filter(p => p.ws && g.lives.get(p.id) > 0).length,
+    isIn: (g, p) => g.cup ? g.lives.get(p.id) > 0 : g.keep || g.alive.has(p.id) || (g.i === 0 && g.phase === 'choose'), // people may still join in round 1
     hostpick(r, g, v) { if (g.phase === 'choose' && Number.isInteger(v) && v >= 0 && v < g.options.length) g.pick = v; },
     reveal(r, g) {
       if (g.phase !== 'choose') return;
@@ -211,7 +235,7 @@ const GAMES = {
       if (g.cup) {
         g.counts = g.options.map(() => 0);
         for (const [id, player] of r.players) {
-          const lives = g.lives.get(id) ?? 2;
+          const lives = g.lives.get(id) ?? 0;
           if (!lives) continue;
           const v = g.picks.get(id);
           if (v != null) g.counts[v]++;
@@ -225,7 +249,8 @@ const GAMES = {
             player.score += g.points;
           }
         }
-        g.done = g.i === 2 || !GAMES.iwas.remaining(r, g);
+        g.exhausted = ![...r.players.keys()].some(id => g.lives.get(id) > 0);
+        g.done = g.i === 2 || g.exhausted;
         g.phase = 'reveal'; r.rosterDirty = true; r.sync();
         return;
       }
@@ -254,11 +279,11 @@ const GAMES = {
       if (g.cup) {
         if (g.phase === 'won') { r.game = null; return r.sync(); }
         if (!g.done) return GAMES.iwas.ask(r, g);
-        if (!g.double) {
+        if (!g.double && !g.exhausted) {
           g.category++; g.i = -1; g.done = false;
           return GAMES.iwas.ask(r, g);
         }
-        const entries = [...r.players.values()].map(p => ({
+        const entries = [...r.players.values()].filter(p => g.lives.has(p.id)).map(p => ({
           id: p.id, name: p.name, score: g.scores.get(p.id) || 0, best: g.best.get(p.id) ?? Infinity
         })).sort((a,b) => b.score - a.score || a.best - b.best || a.id - b.id);
         g.place = new Map(entries.map((p,i) => [p.id, i + 1]));
@@ -284,15 +309,16 @@ const GAMES = {
       const o = { phase: g.phase, i: g.i, options: g.options, keep: g.keep, alive: g.keep ? r.players.size : g.alive.size };
       if (g.cup) {
         Object.assign(o, { cup: true, category: g.categories[g.category].name, number: g.category + 1,
-          total: g.categories.length, double: g.double, points: g.points, done: !!g.done, alive: GAMES.iwas.remaining(r,g) });
+          total: g.categories.length, double: g.double, points: g.points, done: !!g.done, exhausted: !!g.exhausted, alive: GAMES.iwas.remaining(r,g) });
         if (g.phase === 'won') return { ...o, top: g.top };
+        if (g.phase === 'reveal' && !g.done) o.nextCount = g.adaptive ? GAMES.iwas.choiceCount(r,g) : g.options.length - 1;
       }
       if (g.keep && g.phase === 'reveal') return { ...o, pick: g.pick, counts: g.counts };
       if (g.phase === 'reveal') Object.assign(o, { pick: g.pick, counts: g.counts, out: g.before - g.alive.size, saved: g.saved });
       if (g.phase === 'won') o.top = g.top;
       return o;
     },
-    me: (r, g, p) => ({ ...(g.cup ? { lives: g.lives.get(p.id) ?? 2, result: g.result.get(p.id), cupScore: g.scores.get(p.id) || 0 } : {}),
+    me: (r, g, p) => ({ ...(g.cup ? { late: !g.lives.has(p.id), lives: g.lives.get(p.id) ?? 0, result: g.result.get(p.id), cupScore: g.scores.get(p.id) || 0 } : {}),
       in: GAMES.iwas.isIn(g, p), mine: g.picks.has(p.id) ? g.picks.get(p.id) : null, place: g.phase === 'won' ? g.place.get(p.id) : undefined }),
     host: (r, g) => ({ pick: g.pick }),
     live: (r, g) => ({ answered: g.picks.size, alive: g.cup ? GAMES.iwas.remaining(r,g) : g.keep || g.i === 0 && g.phase === 'choose' ? r.players.size : g.alive.size }),
