@@ -102,10 +102,10 @@ function editor(type) {
       type === 'bingo' && [h('div', {}, h('label', { for: 'size' }, 'Card'), h('select', { id: 'size' }, h('option', { value: 4 }, '4 by 4'), h('option', { value: 3 }, '3 by 3 (quicker)'))), num('mins', 'Minutes', 8, 1, 60)], go)];
 }
 
-const topList = () => [h('h1', {}, 'Top 5'), pub.top.length ? h('div', { class: 'stack', style: 'gap:8px;max-width:520px' }, pub.top.map(p => h('div', { class: 'note row num', style: 'padding:12px 16px' }, h('b', {}, p.rank), h('b', { class: 'grow' }, p.name), h('span', {}, p.score)))) : h('p', {}, 'No scores yet.')];
+const topList = () => [h('h1', {}, 'Top 3'), pub.top.length ? h('div', { class: 'stack', style: 'gap:8px;max-width:520px' }, pub.top.map(p => h('div', { class: 'note row num', style: 'padding:12px 16px' }, h('b', {}, p.rank), h('b', { class: 'grow' }, p.name), h('span', {}, p.score)))) : h('p', {}, 'No scores yet.')];
 function nextLabel() {
   const p = pub.phase, t = pub.type;
-  if (t === 'iwas') return p === 'choose' ? 'Reveal my pick' : p === 'won' ? 'Show overall top 5' : pub.alive > 1 ? 'Next round' : 'Show the top 5';
+  if (t === 'iwas') return p === 'choose' ? 'Reveal my pick' : p === 'won' ? 'Show overall top 3' : pub.alive > 1 ? 'Next round' : 'Show the top 3';
   if (t === 'podium') return 'Choose another game'; if (t === 'picker') return 'Pick again'; if (t === 'bingo') return 'Finish and show scores';
   if (t === 'quiz') return p === 'question' ? 'Show the answer' : p === 'board' ? 'Next question' : x.last ? 'Show final scores' : 'Show the scores';
   if (t === 'poll') return p === 'vote' ? 'Show the split' : x.last ? 'Finish' : 'Next pair';
@@ -134,9 +134,9 @@ function main() {
     else B.push(topList());
   }
   if (pub.type === 'picker') B.push(h('h1', {}, pub.name));
-  if (pub.type === 'podium') B.push(topList(), pub.tied > 0 && h('p', { class: 'err' }, `${plural(pub.tied, 'more person has', 'more people have')} the same score as number 5. Play a tie-breaker before you give out that prize.`));
+  if (pub.type === 'podium') B.push(topList(), pub.tied > 0 && h('p', { class: 'err' }, `${plural(pub.tied, 'more person has', 'more people have')} the same score as number 3. Play a tie-breaker before you give out that prize.`));
   const skip = (pub.type === 'iwas' && pub.phase === 'reveal') ? 'Bring everyone back' : (pub.type === 'truths' && pub.phase === 'ready') ? 'Skip this one' : (pub.type === 'draw' && pub.phase === 'draw') ? 'Pick another artist' : null;
   fill(M, h('div', { class: 'row' }, h('b', { class: 'grow' }, (INFO[pub.type] || ['Scores'])[0]), pub.type !== 'podium' && h('button', { class: 'quiet', onclick: () => act({ a: 'end' }) }, 'Stop this game')), timer, B,
-    h('div', { class: 'row' }, h('button', { class: 'go', id: 'next', onclick: () => act({ a: 'next', seq }) }, nextLabel()), skip && h('button', { onclick: () => act({ a: 'skip' }) }, skip), pub.type === 'iwas' && pub.phase === 'reveal' && pub.alive > 1 && h('button', { onclick: () => act({ a: 'crown' }) }, 'End now, show the top 5')));
+    h('div', { class: 'row' }, h('button', { class: 'go', id: 'next', onclick: () => act({ a: 'next', seq }) }, nextLabel()), skip && h('button', { onclick: () => act({ a: 'skip' }) }, skip), pub.type === 'iwas' && pub.phase === 'reveal' && pub.alive > 1 && h('button', { onclick: () => act({ a: 'crown' }) }, 'End now, show the top 3')));
   patch();
 }
