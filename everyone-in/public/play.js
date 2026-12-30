@@ -54,7 +54,7 @@ const timer = () => pub.left ? timeBar(pub.left, pub.dur) : null;
 const VIEW = {
   iwas() {
     const p = pub.phase;
-    if (p === 'won') return h('div', { class: 'hero' }, h('h1', {}, me.place === 1 ? 'You won!' : me.place <= 5 ? `Top 5! You’re number ${me.place}` : `${pub.top[0].name} wins`), h('p', {}, me.place <= 5 ? `+${1200 - 200 * me.place} points. Unmute and take a bow.` : me.place ? `You finished number ${me.place}. Good game!` : 'Good game!'));
+    if (p === 'won') return h('div', { class: 'hero' }, h('h1', {}, me.place === 1 ? 'You won!' : me.place <= 5 ? `Top 3! You’re number ${me.place}` : `${pub.top[0].name} wins`), h('p', {}, me.place <= 3 ? `+${1200 - 200 * me.place} points. Unmute and take a bow.` : me.place ? `You finished number ${me.place}. Good game!` : 'Good game!'));
     if (p === 'reveal') {
       const t = me.in ? (pub.saved ? 'Nobody got away, so everyone stays' : 'You’re safe!') : me.mine === pub.pick ? 'Same as the host. You’re out!' : me.mine == null && pub.i === 0 ? 'No pick, so you’re out' : 'You’re out';
       return [h('div', { class: 'hero' }, h('h1', {}, t), h('p', {}, `The host picked ${pub.options[pub.pick]}. ${plural(pub.alive, 'person', 'people')} still in.`)), !me.in && wait('Stay close. The host can bring everyone back.')];
@@ -65,7 +65,7 @@ const VIEW = {
       wait(me.mine == null ? 'No pick means you’re out.' : 'You can switch until time runs out.')];
   },
   lobby: () => [h('div', { class: 'hero' }, h('h1', {}, 'You’re in'), h('p', {}, 'Keep this page open and watch the shared screen in the meeting. The game will show up here.')), me.score > 0 && scoreNote()],
-  podium: () => [h('div', { class: 'hero' }, h('h1', {}, me.score > 0 ? (me.rank <= 5 ? `Top 5! You’re number ${me.rank}` : `You finished number ${me.rank}`) : 'Good game'), h('p', { class: 'num' }, `${plural(me.score, 'point')} in a room of ${me.of}.`)), wait('Stay here for the next game.')],
+  podium: () => [h('div', { class: 'hero' }, h('h1', {}, me.score > 0 ? (me.rank <= 3 ? `Top 5! You’re number ${me.rank}` : `You finished number ${me.rank}`) : 'Good game'), h('p', { class: 'num' }, `${plural(me.score, 'point')} in a room of ${me.of}.`)), wait('Stay here for the next game.')],
   picker: () => h('div', { class: 'hero' }, h('h1', {}, me.picked ? 'It’s you!' : pub.name), h('p', {}, me.picked ? 'Unmute and say hello.' : 'was picked. Give them a wave.')),
   quiz() {
     if (pub.phase === 'board') return [h('div', { class: 'hero' }, h('h1', {}, `You’re number ${me.rank}`), h('p', { class: 'num' }, `${plural(me.score, 'point')}. Next question soon.`))];
