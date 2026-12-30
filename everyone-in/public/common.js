@@ -72,3 +72,36 @@ class Pad {
     g.stroke();
   }
 }
+
+function cupBanner(g) {
+  const clock = h('strong', {class:'cupClock'});
+  if (g.left > 0) {
+    const end = performance.now()+g.left;
+    const tick = () => {
+      const seconds = Math.max(0, Math.ceil((end-performance.now())/1000));
+      clock.textContent = seconds+'s';
+      clock.classList.toggle('urgent', seconds<=3);
+      if (seconds) setTimeout(()=>{ if(clock.isConnected) tick(); },100);
+    };
+    tick();
+  }
+  return h('div',{class:'cupBanner'}, h('b',{},g.number+'/'+g.total+' · '+g.category),
+    h('span',{},'Round '+(g.i+1)+'/3'), h('strong',{},(g.double?'2× FINAL · ':'')+'+'+g.points),g.left>0 && clock);
+}
+function cupNext(g) {
+  if (g.done) return g.double ? 'Next up · Top 3' : 'New category next · Everyone gets two lives!';
+  return 'Next round · '+(g.options.length-1)+' choices';
+}
+function cupWinners(g) {
+  if (!g.top.length) return h('h1',{},'Game over · No points this time');
+  const bits = h('div',{class:'confetti','aria-hidden':'true'});
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for(let i=0;i<100;i++) bits.append(h('i',{class:'c'+i%4,style:
+      'left:'+Math.random()*100+'%;--drift:'+(Math.random()*30-15)+'vw;animation-delay:'+Math.random()*1.8+'s;animation-duration:'+(2+Math.random()*2)+'s'}));
+    setTimeout(()=>bits.remove(),6200);
+  }
+  return h('div',{class:'cupFinal'},bits,h('p',{},'IWAS HOST  /  FINAL SCORES'),
+    h('h1',{},g.top[0].name+' wins!'),
+    g.top.map((p,i)=>h('div',{class:'cupPlace medal'+i},h('b',{},['🥇','🥈','🥉'][i]),h('span',{},p.name),h('strong',{class:'num'},p.score))),
+    h('small',{},'Ties go to the fastest safe pick.'));
+}

@@ -52,7 +52,7 @@ function patch() {
 }
 
 const INFO = {
-  iwas: ['Iwas Host', 'Pick the same thing as the host and you’re out. Last one in wins.', 'One round per line, with a | between 2 to 4 choices. The order is shuffled.'],
+  iwas: ['Iwas Host', 'Two lives per category. Dodge the host and chase the top three!', 'One round per line, with a | between 2 to 4 choices. The order is shuffled.'],
   quiz: ['Quiz', 'Timed questions. Faster right answers score more.', 'Leave a blank line between questions. Put a * in front of the right answer. Use 2 to 4 answers.'],
   poll: ['This or that', 'Two choices, one tap, and the room splits.', 'One pair per line, with a | between the two choices.'],
   bingo: ['People bingo', 'Find a real person who matches each square.', 'One square per line. Everyone gets a different mix.'],
@@ -77,6 +77,87 @@ PARSE.draw = PARSE.bingo;
 const UNIT = { iwas: ['round'], quiz: ['question'], poll: ['pair'], bingo: ['square'], draw: ['word'] };
 
 function editor(type) {
+  if (type === 'iwas') return iwasSetup();
+  return setEditor(type);
+}
+
+function iwasSetup() {
+  const presets = [
+    'Filipino dishes | Adobo | Sinigang | Kare-kare | Tinola',
+    'Merienda | Turon | Taho | Banana cue | Puto',
+    'Destinations | Baguio | Boracay | Palawan | Cebu',
+    'Colors | Red | Blue | Green | Yellow',
+    'Animals | Cat | Dog | Bird | Rabbit',
+    'Drinks | Water | Tea | Coffee | Juice',
+    'Weekend | Movies | Hiking | Gaming | Karaoke',
+    'Fruit | Mango | Banana | Apple | Orange',
+    'Transport | Jeepney | Bus | Taxi | Train',
+    'Desserts | Halo-halo | Leche flan | Ice cream | Cake'
+  ];
+  const list = h('div', { class: 'stack' });
+  const seconds = h('input', { type: 'number', min: 5, max: 60, value: 10, id: 'cupSecs', style:'width:90px' });
+  const note = h('p', { role:'status', class:'muted' });
+  const rows = () => Array.from(list.children, row => {
+    const [name,...choices] = Array.from(row.querySelectorAll('input'), el => el.value.trim());
+    return {name, choices};
+  });
+  const start = h('button', { class:'go', onclick: () => act({ a:'start', type:'iwas', config:{categories:rows(), secs:Number(seconds.value)} }) }, 'Start tournament');
+  const add = h('button', { onclick: () => append(presets.find(v => !rows().some(r => v.startsWith(r.name + ' |'))) || ' |  |  |  | ') }, '+ Category');
+  function check() {
+    const items = rows();
+    const bad = items.findIndex(r => !r.name || !r.choices.every(Boolean) || new Set(r.choices.map(x=>x.toLowerCase())).size !== 4);
+    start.disabled = bad >= 0 || !items.length || !seconds.value || !seconds.validity.valid;
+    add.disabled = items.length >= 10;
+    note.textContent = bad >= 0 ? 'Check category ' + (bad+1) + ' for blanks or repeated choices.' : !items.length ? 'Add a category.' : 'Up to ' + items.length*3 + ' rounds · Last category scores double';
+    Array.from(list.children).forEach((row,i) => row.querySelector('b').textContent = (i+1) + (i===items.length-1 ? ' · 2×' : ''));
+  }
+  function append(line) {
+    const fields = line.split('|').map((v,i)=>h('input', { value:v.trim(), maxlength:i?50:32, 'aria-label': i?'Choice '+i:'Category name', oninput:check }));
+    const row = h('div', {class:'cupRow'}, h('b'), fields[0], h('button',{onclick:()=>{ row.remove(); check(); }}, 'Remove'), h('div',{class:'cupFields'},fields.slice(1)));
+    list.append(row); check();
+  }
+  seconds.oninput = check;
+  presets.slice(0,5).forEach(append);
+  return [h('div',{class:'row'}, h('button',{onclick:()=>{view=null;main();}},'Back'), h('h1',{},'Iwas Host')),
+    h('div',{class:'cupIntro'},h('h2',{},'♥ ♥  Two lives per category'),h('p',{},'Match the host or miss a pick and lose a life. Everyone returns next category.'),
+    h('p',{},'4 → 3 → 2 choices · 100 / 200 / 300 points. Fastest safe pick breaks a tie.')),
+    h('p',{},'Edit each category and its four choices. Play in the order shown.'),
+    list, h('div',{class:'row'},add,h('label',{for:'cupSecs'},'Seconds per round'),seconds),note,start,
+    h('button',{class:'quiet',onclick:()=>fill($('#main'),singleSetup())},'Other modes · Everyone stays or classic elimination')];
+}
+
+function singleSetup() {
+  const categories = {
+    'Filipino dishes': ['Adobo', 'Sinigang', 'Kare-kare', 'Tinola'],
+    'Merienda': ['Turon', 'Taho', 'Banana cue', 'Puto'],
+    'Destinations': ['Baguio', 'Boracay', 'Palawan', 'Cebu'],
+    'Colors': ['Red', 'Blue', 'Green', 'Yellow'],
+    'Animals': ['Cat', 'Dog', 'Bird', 'Rabbit'],
+    'Drinks': ['Water', 'Tea', 'Coffee', 'Juice'],
+    'Custom': ['', '', '', '']
+  };
+  const fields = [1, 2, 3, 4].map(i => h('input', { type: 'text', maxlength: 50, placeholder: 'Choice ' + i, 'aria-label': 'Choice ' + i, oninput: check }));
+  const values = () => fields.map(f => f.value.trim().replace(/\s+/g, ' '));
+  const start = h('button', { class: 'go', onclick: () => act({ a: 'start', type: 'iwas', config: { keep: true, choices: values(), secs: Number(seconds.value) } }) }, 'Start Iwas Host');
+  const note = h('p', { role: 'status', class: 'muted' });
+  function check() {
+    const v = values();
+    start.disabled = !v.every(Boolean) || new Set(v.map(x => x.toLowerCase())).size !== 4;
+    note.textContent = start.disabled ? 'Enter four different choices.' : 'Ready for 3 rounds · 4 → 3 → 2 choices';
+  }
+  const category = h('select', { id: 'category', onchange: load }, Object.keys(categories).map(k => h('option', {}, k)));
+  function load() { fields.forEach((f, i) => f.value = categories[category.value][i]); check(); }
+  const seconds = h('input', { id: 'seconds', type: 'number', min: 5, max: 60, value: 10 });
+  load();
+  return [h('div', { class: 'row' }, h('button', { onclick: () => { view = null; main(); } }, 'Back'), h('h1', {}, 'Iwas Host')),
+    h('h2', {}, 'Everyone stays'), h('p', {}, 'Avoid the host’s pick for 100 points. That choice disappears next round. Matching or missing a pick earns zero points.'),
+    h('div', {}, h('label', { for: 'category' }, 'Category'), category),
+    h('div', { class: 'stack' }, fields), note,
+    h('div', { class: 'row' }, h('label', { for: 'seconds' }, 'Seconds per round'), seconds, start),
+    h('button', { class: 'quiet', onclick: () => fill(document.querySelector('#main'), setEditor('iwas')) }, 'Switch to player elimination')];
+}
+
+function setEditor(type) {
   const mine = store.get('ei-sets-' + type) || {}, [name, , help] = INFO[type];
   const all = () => ({ ...PACKS[type], ...mine });
   const sel = h('select', { id: 'set', onchange: () => { ta.value = all()[sel.value]; check(); } });
@@ -105,6 +186,8 @@ function editor(type) {
 const topList = () => [h('h1', {}, 'Top 3'), pub.top.length ? h('div', { class: 'stack', style: 'gap:8px;max-width:520px' }, pub.top.map(p => h('div', { class: 'note row num', style: 'padding:12px 16px' }, h('b', {}, p.rank), h('b', { class: 'grow' }, p.name), h('span', {}, p.score)))) : h('p', {}, 'No scores yet.')];
 function nextLabel() {
   const p = pub.phase, t = pub.type;
+  if (pub.cup) return p === 'won' ? 'Choose another game' : p === 'choose' ? 'Reveal my pick' : pub.done ? (pub.double ? 'Reveal top 3' : 'Next category · Restore lives') : 'Next round · ' + (pub.options.length-1) + ' choices';
+  if (t === 'iwas' && pub.keep) return p === 'choose' ? 'Reveal my pick' : pub.options.length === 2 ? 'Show overall top 3' : 'Next round · ' + (pub.options.length - 1) + ' choices';
   if (t === 'iwas') return p === 'choose' ? 'Reveal my pick' : p === 'won' ? 'Show overall top 3' : pub.alive > 1 ? 'Next round' : 'Show the top 3';
   if (t === 'podium') return 'Choose another game'; if (t === 'picker') return 'Pick again'; if (t === 'bingo') return 'Finish and show scores';
   if (t === 'quiz') return p === 'question' ? 'Show the answer' : p === 'board' ? 'Next question' : x.last ? 'Show final scores' : 'Show the scores';
@@ -127,16 +210,18 @@ function main() {
   if (pub.type === 'truths') B.push(pub.phase === 'collect' ? [h('h2', {}, 'Everyone is writing'), live1()] : [h('h2', {}, `From ${x.cur.name}`), ans(x.cur.items, x.cur.lie), pub.phase === 'ready' ? h('p', { class: 'muted' }, 'Only you can see this. The highlighted one is the lie.') : pub.phase === 'guess' && live1()]);
   if (pub.type === 'draw') { if (!pad) pad = new Pad(); pad.el.style.maxWidth = '460px'; B.push(h('p', { class: 'muted num' }, `Drawing ${pub.i + 1} of ${pub.n}`), h('h2', {}, `${pub.drawer} is drawing “${x.word}”`), pad.el, pub.phase === 'draw' && live1()); }
   if (pub.type === 'iwas') {
+    if (pub.cup && pub.phase !== 'won') B.push(cupBanner(pub));
+    else if (pub.keep && !pub.cup) B.push(h('p', { class: 'muted' }, 'Everyone stays · Round ' + (pub.i + 1) + ' of 3'));
     if (pub.phase === 'choose') {
       const btns = pub.options.map((o, i) => h('button', { class: `opt c${i}${x.pick === i ? ' sel' : ''}`, 'aria-pressed': String(x.pick === i), onclick: () => { act({ a: 'hostpick', v: i }); x.pick = i; btns.forEach((b, k) => { b.classList.toggle('sel', k === i); b.setAttribute('aria-pressed', String(k === i)); }); } }, o));
       B.push(h('h2', {}, `Round ${pub.i + 1}: choose your secret pick`), h('p', { class: 'muted' }, 'Players can’t see this. If you don’t choose, one is picked at random.'), h('div', { class: 'stack', style: 'gap:10px;max-width:520px' }, btns), live1());
-    } else if (pub.phase === 'reveal') B.push(h('h2', {}, `You picked ${pub.options[pub.pick]}`), h('p', { class: 'num' }, `${pub.out} out, ${pub.alive} still in.`));
-    else B.push(topList());
+    } else if (pub.phase === 'reveal') B.push(h('h2', {}, `You picked ${pub.options[pub.pick]}`), h('p', { class: 'num' }, pub.cup ? pub.alive + ' still in · ' + cupNext(pub) : pub.keep ? (pub.options.length === 2 ? 'Final round complete.' : 'This choice drops out. Everyone plays again.') : `${pub.out} out, ${pub.alive} still in.`));
+    else B.push(pub.cup ? cupWinners(pub) : topList());
   }
   if (pub.type === 'picker') B.push(h('h1', {}, pub.name));
   if (pub.type === 'podium') B.push(topList(), pub.tied > 0 && h('p', { class: 'err' }, `${plural(pub.tied, 'more person has', 'more people have')} the same score as number 3. Play a tie-breaker before you give out that prize.`));
-  const skip = (pub.type === 'iwas' && pub.phase === 'reveal') ? 'Bring everyone back' : (pub.type === 'truths' && pub.phase === 'ready') ? 'Skip this one' : (pub.type === 'draw' && pub.phase === 'draw') ? 'Pick another artist' : null;
+  const skip = (!pub.keep && pub.type === 'iwas' && pub.phase === 'reveal') ? 'Bring everyone back' : (pub.type === 'truths' && pub.phase === 'ready') ? 'Skip this one' : (pub.type === 'draw' && pub.phase === 'draw') ? 'Pick another artist' : null;
   fill(M, h('div', { class: 'row' }, h('b', { class: 'grow' }, (INFO[pub.type] || ['Scores'])[0]), pub.type !== 'podium' && h('button', { class: 'quiet', onclick: () => act({ a: 'end' }) }, 'Stop this game')), timer, B,
-    h('div', { class: 'row' }, h('button', { class: 'go', id: 'next', onclick: () => act({ a: 'next', seq }) }, nextLabel()), skip && h('button', { onclick: () => act({ a: 'skip' }) }, skip), pub.type === 'iwas' && pub.phase === 'reveal' && pub.alive > 1 && h('button', { onclick: () => act({ a: 'crown' }) }, 'End now, show the top 3')));
+    h('div', { class: 'row' }, h('button', { class: 'go', id: 'next', onclick: () => act({ a: 'next', seq }) }, nextLabel()), skip && h('button', { onclick: () => act({ a: 'skip' }) }, skip), !pub.keep && pub.type === 'iwas' && pub.phase === 'reveal' && pub.alive > 1 && h('button', { onclick: () => act({ a: 'crown' }) }, 'End now, show the top 3')));
   patch();
 }

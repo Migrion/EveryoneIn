@@ -43,10 +43,16 @@ function draw() {
 const V = {
   iwas() {
     const p = pub.phase;
+    if (pub.cup && p === 'won') return cupWinners(pub);
     if (p === 'won') return final();
     const rev = p === 'reveal';
-    return [h('h1', {}, !rev ? 'Don’t pick what the host picks' : pub.saved ? 'Nobody got away, so everyone stays!' : pub.out ? `${plural(pub.out, 'person is', 'people are')} out!` : 'Everyone is safe!'), bar(),
+    if (pub.cup) return [cupBanner(pub), h('h1',{class:'cupTitle'},rev ? 'Host’s pick · '+pub.options[pub.pick] : 'Avoid the host’s pick'),bar(),
+      h('div',{class:'picks cupPicks'},pub.options.map((o,i)=>h('div',{class:'c'+i+(rev?(i===pub.pick?' caught':' safe'):' bounce')},
+        h('span',{},o),rev && h('em',{},pub.counts[i]),rev && h('small',{},i===pub.pick?'−1 ♥':'+'+pub.points)))),
+      rev ? h('p',{class:'cupFoot'},pub.alive+' still in · '+cupNext(pub)) : L()];
+    return [h('h1', {}, !rev ? 'Don’t pick what the host picks' : pub.keep ? 'Host picked ' + pub.options[pub.pick] : pub.saved ? 'Nobody got away, so everyone stays!' : pub.out ? `${plural(pub.out, 'person is', 'people are')} out!` : 'Everyone is safe!'), bar(),
       h('div', { class: 'picks' }, pub.options.map((o, i) => h('div', { class: `c${i}${rev && i !== pub.pick ? ' safe' : ''}` }, h('span', {}, o), rev && h('em', {}, pub.counts[i]), rev && h('small', {}, i === pub.pick ? 'Host’s pick' : 'Safe')))),
+      pub.keep ? h('p', { class: 'num' }, 'Round ' + (pub.i + 1) + ' of 3 · Avoid the host for 100 points · Everyone stays') :
       rev ? h('p', { class: 'num', style: 'font-size:3.6vh;font-weight:800' }, `${pub.alive} still in`) : L()];
   },
   lobby: () => h('div', { class: 'lobby' }, h('div', { class: 'left' }, h('h1', {}, 'Come on in'), h('img', { src: `/qr/${code}.svg`, alt: 'QR code to join' }), h('div', { class: 'url' }, 'Tap the link in the chat, or go to ', location.host), h('div', { class: 'cc' }, code)), h('div', { class: 'tiles', id: 'tiles' })),

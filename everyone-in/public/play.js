@@ -46,7 +46,7 @@ function draw() {
   if (pub.type !== 'bingo') dlg.close();
   if (pub.type !== 'draw') pad = null;
   if (pub.type !== 'truths') draft = { items: ['', '', ''], lie: null };
-  const bar = h('div', { class: 'bar' }, h('span', {}, me.name), h('span', { class: 'num' }, plural(me.score, 'point')));
+  const bar = h('div', { class: 'bar' }, h('span', {}, me.name), h('span', { class: 'num' }, plural(pub.cup ? me.cupScore : me.score, 'point')));
   fill(app, bar, (VIEW[pub.type] || VIEW.lobby)());
 }
 const timer = () => pub.left ? timeBar(pub.left, pub.dur) : null;
@@ -54,13 +54,32 @@ const timer = () => pub.left ? timeBar(pub.left, pub.dur) : null;
 const VIEW = {
   iwas() {
     const p = pub.phase;
+    if (pub.cup) {
+      if (p === 'won') return [h('h2', {}, me.cupScore && me.place <= 3 ? 'You finished #' + me.place + '!' : 'Your total · ' + me.cupScore + ' points'), cupWinners(pub)];
+      const banner = cupBanner(pub);
+      const hearts = h('div', {class:'hearts', 'aria-label':me.lives+' lives'}, '♥'.repeat(me.lives)+'♡'.repeat(2-me.lives), h('small',{},me.lives===1?' Last life!':' '+me.lives+' lives'));
+      const back = pub.double ? 'Your score is locked in for the podium.' : 'You’ll return with two lives in category ' + (pub.number+1) + '.';
+      if (p === 'reveal') return [banner, hearts, h('div',{class:'hero bounce'},
+        h('h1',{},me.result==='safe' ? '+'+pub.points+' points!' : me.result==='match' ? 'Matched the host! −1 ♥' : me.result==='miss' ? 'Time’s up! −1 ♥' : 'Watching this round'),
+        h('p',{},'Host’s pick · '+pub.options[pub.pick]),
+        h('p',{},me.in ? cupNext(pub) : 'Out for this category. '+back))];
+      return [banner, hearts, timer(), h('h2',{},me.in?'Avoid the host’s pick':'Out for this category'),
+        (!me.in ? wait(back) : pub.number > 1 && pub.i === 0 && me.mine == null && h('b',{class:'bounce'},'Everyone’s back! Two fresh lives.')), h('div',{class:'stack'},pub.options.map((o,i)=>h('button',{
+          disabled:!me.in, class:'opt c'+i+(me.mine===i?' sel':''), 'aria-pressed':String(me.mine===i),
+          onclick:()=>act({a:'pick',v:i}) },o))),
+        wait(!me.in?'Watch for the host’s pick.':me.mine==null?'Miss a pick or match the host and lose one life.':'Pick saved. You can change it until the reveal.')];
+    }
     if (p === 'won') return h('div', { class: 'hero' }, h('h1', {}, me.place === 1 ? 'You won!' : me.place <= 5 ? `Top 3! You’re number ${me.place}` : `${pub.top[0].name} wins`), h('p', {}, me.place <= 3 ? `+${1200 - 200 * me.place} points. Unmute and take a bow.` : me.place ? `You finished number ${me.place}. Good game!` : 'Good game!'));
     if (p === 'reveal') {
+      if (pub.keep) return h('div', { class: 'hero' },
+        h('h1', {}, me.mine == null ? 'No pick · 0 points' : me.mine === pub.pick ? 'Same pick · 0 points' : '+100 points!'),
+        h('p', {}, 'The host picked ' + pub.options[pub.pick] + '.'),
+        h('p', {}, pub.options.length === 2 ? 'Final round complete!' : 'You’re still in! Next round has ' + (pub.options.length - 1) + ' choices.'));
       const t = me.in ? (pub.saved ? 'Nobody got away, so everyone stays' : 'You’re safe!') : me.mine === pub.pick ? 'Same as the host. You’re out!' : me.mine == null && pub.i === 0 ? 'No pick, so you’re out' : 'You’re out';
       return [h('div', { class: 'hero' }, h('h1', {}, t), h('p', {}, `The host picked ${pub.options[pub.pick]}. ${plural(pub.alive, 'person', 'people')} still in.`)), !me.in && wait('Stay close. The host can bring everyone back.')];
     }
     if (!me.in) return [timer(), h('h2', {}, 'You’re out for now'), wait('Watch the shared screen and cheer someone on. The host can bring everyone back.')];
-    return [timer(), h('h2', {}, 'Don’t pick what the host picks'), h('div', { class: 'stack', style: 'gap:10px' }, pub.options.map((o, i) =>
+    return [timer(), pub.keep && h('p', {}, 'Round ' + (pub.i + 1) + ' of 3 · Everyone stays · 100 points for a different pick'), h('h2', {}, 'Don’t pick what the host picks'), h('div', { class: 'stack', style: 'gap:10px' }, pub.options.map((o, i) =>
       h('button', { class: `opt c${i}${me.mine === i ? ' sel' : ''}${me.mine != null && me.mine !== i ? ' dim' : ''}`, 'aria-pressed': String(me.mine === i), onclick: () => act({ a: 'pick', v: i }) }, h('span', {}, o)))),
       wait(me.mine == null ? 'No pick means you’re out.' : 'You can switch until time runs out.')];
   },
