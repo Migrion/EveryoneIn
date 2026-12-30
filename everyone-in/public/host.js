@@ -107,7 +107,7 @@ function iwasSetup() {
     const [name,...choices] = Array.from(row.querySelectorAll('input'), el => el.value.trim());
     return {name, choices};
   });
-  const start = h('button', { class:'go', onclick: () => act({ a:'start', type:'iwas', config:{categories:rows(), adaptive:sizing.value === "auto", secs:Number(seconds.value)} }) }, 'Start tournament');
+  const start = h('button', { class:'go', onclick: () => act({ a:'start', type:'iwas', config:{categories:rows(), theme:theme.value, randomize:order.value==="random", adaptive:sizing.value === "auto", secs:Number(seconds.value)} }) }, 'Start tournament');
   const add = h('button', { onclick: () => {
     const [line] = cupDeck(theme.value,order.value==='random',rows().map(r=>r.name));
     if (line) { append(line); dirty=true; }
@@ -117,7 +117,7 @@ function iwasSetup() {
     const bad = items.findIndex(r => !r.name || !r.choices.every(Boolean) || new Set(r.choices.map(x=>x.toLowerCase())).size !== 4);
     start.disabled = bad >= 0 || !items.length || !seconds.value || !seconds.validity.valid;
     add.disabled = items.length >= 20;
-    note.textContent = bad >= 0 ? 'Check category ' + (bad+1) + ' for blanks or repeated choices.' : !items.length ? 'Add a category.' : items.length + ' categories · Up to ' + items.length*3 + ' rounds · Last category scores double';
+    note.textContent = bad >= 0 ? 'Check category ' + (bad+1) + ' for blanks or repeated choices.' : !items.length ? 'Add a category.' : items.length + ' planned rounds · Round ' + items.length + ' scores double';
     Array.from(list.children).forEach((row,i) => row.querySelector('b').textContent = (i+1) + (i===items.length-1 ? ' · 2×' : ''));
   }
   function append(line) {
@@ -129,10 +129,10 @@ function iwasSetup() {
   generate();
   return [h('div',{class:'row'}, h('button',{onclick:()=>{view=null;main();}},'Back'), h('h1',{},'Iwas Host')),
     h('div',{class:'cupIntro'},h('h2',{},'♥ ♥ ♥  Three lives for the whole game'),h('p',{},'Match the host or miss a pick and lose a life. At zero lives you spectate until the final scores. Late arrivals watch until the next game.'),
-    h('p',{},'100 / 200 / 300 points. Fastest safe pick breaks a tie.')),
+    h('p',{},'New category every round. After the planned rounds, keep playing until three or fewer remain. Highest scores win. Fastest safe pick breaks a tie.')),
     h('div',{class:'row'},theme,count,order,h('button',{onclick:generate},'Generate new set')),
     h('div',{class:'row'},h('label',{for:'sizing'},'Choices'),sizing,h('label',{for:'cupSecs'},'Seconds per round'),seconds),
-    h('p',{class:'muted'},'Automatic mode counts active players before each round. 10+ get four choices, 5–9 get three, and 1–4 get two.'),
+    h('p',{class:'muted'},'Automatic mode counts active players before each round. 10+ get four choices (100 pts), 5–9 get three (200 pts), and 1–4 get two (300 pts).'),
     note,start,
     h('details',{},h('summary',{style:'cursor:pointer;font-weight:800'},'Preview or edit categories'),h('div',{class:'stack'},list,add)),
     h('button',{class:'quiet',onclick:()=>fill($('#main'),singleSetup())},'Other modes · Everyone stays or classic elimination')];
@@ -198,7 +198,7 @@ function setEditor(type) {
 const topList = () => [h('h1', {}, 'Top 3'), pub.top.length ? h('div', { class: 'stack', style: 'gap:8px;max-width:520px' }, pub.top.map(p => h('div', { class: 'note row num', style: 'padding:12px 16px' }, h('b', {}, p.rank), h('b', { class: 'grow' }, p.name), h('span', {}, p.score)))) : h('p', {}, 'No scores yet.')];
 function nextLabel() {
   const p = pub.phase, t = pub.type;
-  if (pub.cup) return p === 'won' ? 'Choose another game' : p === 'choose' ? 'Reveal my pick' : pub.done ? (pub.double || pub.exhausted ? 'Reveal top 3' : 'Next category') : 'Next round · ' + pub.nextCount + ' choices';
+  if (pub.cup) return p === 'won' ? 'Choose another game' : p === 'choose' ? 'Reveal my pick' : pub.done ? 'Reveal top 3' : cupNext(pub);
   if (t === 'iwas' && pub.keep) return p === 'choose' ? 'Reveal my pick' : pub.options.length === 2 ? 'Show overall top 3' : 'Next round · ' + (pub.options.length - 1) + ' choices';
   if (t === 'iwas') return p === 'choose' ? 'Reveal my pick' : p === 'won' ? 'Show overall top 3' : pub.alive > 1 ? 'Next round' : 'Show the top 3';
   if (t === 'podium') return 'Choose another game'; if (t === 'picker') return 'Pick again'; if (t === 'bingo') return 'Finish and show scores';

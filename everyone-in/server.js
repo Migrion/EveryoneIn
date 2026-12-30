@@ -5,6 +5,7 @@
 //   MAX_PLAYERS  most people allowed in one room (default 1000)
 'use strict';
 const http = require('http');
+const { cupDeck } = require('./public/packs');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -181,10 +182,22 @@ const GAMES = {
           if (!name || choices.length !== 4 || !choices.every(Boolean) || new Set(choices.map(v => v.toLowerCase())).size !== 4)
             return 'Each category needs a name and four different choices.';
         }
+        g.theme = ['Filipino','General'].includes(c.theme) ? c.theme : 'Mixed';
+        g.randomize = c.randomize !== false;
+        g.extra = [];
+        g.planned = g.categories.length;
+        const titles = new Set(), sets = new Set();
+        for (const row of g.categories) {
+          const title = row.name.toLowerCase();
+          const key = GAMES.iwas.setKey(row.choices);
+          if (titles.has(title) || sets.has(key)) return 'Use a different category and set of choices for each round.';
+          titles.add(title); sets.add(key);
+        }
+        g.usedSets = sets;
         // Only the starting roster competes. Reconnecting players keep their ID and lives.
         g.lives = new Map([...r.players.values()].filter(p => p.ws).map(p => [p.id, 3]));
         if (!g.lives.size) return 'Wait for a player to connect first.';
-        g.scores = new Map(); g.best = new Map(); g.category = 0;
+        g.scores = new Map(); g.best = new Map();
       } else if (g.keep) {
         const choices = Array.isArray(c.choices) ? c.choices.map(x => clean(x, 50)) : [];
         if (choices.length !== 4 || !choices.every(Boolean) || new Set(choices.map(x => x.toLowerCase())).size !== 4)
@@ -200,17 +213,23 @@ const GAMES = {
     ask(r, g) {
       g.i++;
       if (g.cup) {
-        const pool = g.categories[g.category].choices;
-        if (g.adaptive) {
-          const n = GAMES.iwas.choiceCount(r,g);
-          // Prefer the safe choices, then rotate in unused ones if space remains.
-          const safe = g.i ? g.options.filter((_, i) => i !== g.pick) : [];
-          const reserve = shuffle(pool.filter(v => !safe.includes(v) && (!g.i || v !== g.options[g.pick])));
-          g.options = [...safe,...reserve].slice(0,n);
-          if (g.options.length < n) g.options = shuffle(pool);
-        } else g.options = g.i ? g.options.filter((_, i) => i !== g.pick) : pool;
-        g.double = g.category === g.categories.length - 1;
-        g.points = (g.i + 1) * (g.double ? 200 : 100);
+        if (g.i >= g.planned) {
+          if (!g.extra.length) {
+            const firstPass = g.i === g.planned;
+            const used = firstPass ? g.categories.map(row=>row.name) : [];
+            g.extra = cupDeck(g.theme,g.randomize,used).map(line => {
+              const [name,...choices] = line.split('|');
+              return {name,choices};
+            }).filter(row => !firstPass || !g.usedSets.has(GAMES.iwas.setKey(row.choices)));
+            // After the full theme is exhausted, avoid repeating the last round.
+            if (g.extra[0].name === g.current.name) g.extra.push(g.extra.shift());
+          }
+          g.current = g.extra.shift();
+        } else g.current = g.categories[g.i];
+        const n = g.adaptive ? GAMES.iwas.choiceCount(r,g) : 4 - g.i % 3;
+        g.options = shuffle(g.current.choices).slice(0,n);
+        g.double = g.i === g.planned - 1;
+        g.points = (5 - n) * (g.double ? 200 : 100);
         g.started = Date.now();
         g.result = new Map();
       } else if (g.keep) {
@@ -222,6 +241,7 @@ const GAMES = {
       g.pick = null; g.picks = new Map(); g.at = new Map(); g.phase = 'choose';
       r.setTimer(g.secs * 1000, () => GAMES.iwas.reveal(r, g)); r.sync();
     },
+    setKey(choices) { return JSON.stringify(choices.map(v=>v.toLowerCase()).sort()); },
     choiceCount(r,g) {
       const n = GAMES.iwas.remaining(r,g);
       return n >= 10 ? 4 : n >= 5 ? 3 : 2;
@@ -249,8 +269,10 @@ const GAMES = {
             player.score += g.points;
           }
         }
-        g.exhausted = ![...r.players.keys()].some(id => g.lives.get(id) > 0);
-        g.done = g.i === 2 || g.exhausted;
+        // Disconnected contestants retain their lives and can reconnect.
+        const survivors = [...r.players.keys()].filter(id => g.lives.get(id) > 0).length;
+        g.exhausted = survivors === 0;
+        g.done = g.exhausted || (g.i + 1 >= g.planned && survivors <= 3);
         g.phase = 'reveal'; r.rosterDirty = true; r.sync();
         return;
       }
@@ -279,10 +301,6 @@ const GAMES = {
       if (g.cup) {
         if (g.phase === 'won') { r.game = null; return r.sync(); }
         if (!g.done) return GAMES.iwas.ask(r, g);
-        if (!g.double && !g.exhausted) {
-          g.category++; g.i = -1; g.done = false;
-          return GAMES.iwas.ask(r, g);
-        }
         const entries = [...r.players.values()].filter(p => g.lives.has(p.id)).map(p => ({
           id: p.id, name: p.name, score: g.scores.get(p.id) || 0, best: g.best.get(p.id) ?? Infinity
         })).sort((a,b) => b.score - a.score || a.best - b.best || a.id - b.id);
@@ -308,10 +326,10 @@ const GAMES = {
     pub(r, g) {
       const o = { phase: g.phase, i: g.i, options: g.options, keep: g.keep, alive: g.keep ? r.players.size : g.alive.size };
       if (g.cup) {
-        Object.assign(o, { cup: true, category: g.categories[g.category].name, number: g.category + 1,
-          total: g.categories.length, double: g.double, points: g.points, done: !!g.done, exhausted: !!g.exhausted, alive: GAMES.iwas.remaining(r,g) });
+        Object.assign(o, { cup: true, category: g.current.name, number: g.i + 1, overtime: g.i >= g.planned,
+          total: g.planned, double: g.double, points: g.points, done: !!g.done, exhausted: !!g.exhausted, alive: GAMES.iwas.remaining(r,g) });
         if (g.phase === 'won') return { ...o, top: g.top };
-        if (g.phase === 'reveal' && !g.done) o.nextCount = g.adaptive ? GAMES.iwas.choiceCount(r,g) : g.options.length - 1;
+        if (g.phase === 'reveal' && !g.done) o.nextCount = g.adaptive ? GAMES.iwas.choiceCount(r,g) : 4 - (g.i + 1) % 3;
       }
       if (g.keep && g.phase === 'reveal') return { ...o, pick: g.pick, counts: g.counts };
       if (g.phase === 'reveal') Object.assign(o, { pick: g.pick, counts: g.counts, out: g.before - g.alive.size, saved: g.saved });

@@ -85,11 +85,12 @@ function cupBanner(g) {
     };
     tick();
   }
-  return h('div',{class:'cupBanner'}, h('b',{},g.number+'/'+g.total+' · '+g.category),
-    h('span',{},'Round '+(g.i+1)+'/3'), h('strong',{},(g.double?'2× FINAL · ':'')+'+'+g.points),g.left>0 && clock);
+  return h('div',{class:'cupBanner'}, h('b',{},g.category),
+    h('span',{},g.overtime ? 'Overtime '+(g.number-g.total) : 'Round '+g.number+'/'+g.total), h('strong',{},(g.double?'2× BONUS · ':'')+'+'+g.points),g.left>0 && clock);
 }
 function cupNext(g) {
-  if (g.done) return g.double || g.exhausted ? 'Next up · Top 3' : 'Next category · Lives carry over';
+  if (g.done) return 'Next up · Top 3';
+  if (g.number >= g.total) return 'Overtime · '+g.nextCount+' choices';
   return 'Next round · '+g.nextCount+' choices';
 }
 function cupWinners(g) {

@@ -629,3 +629,5 @@ function cupDeck(theme, randomize, used = []) {
   }
   return pool;
 }
+
+if (typeof module !== 'undefined') module.exports = { cupDeck };
